@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#121619" />
+    <title>Yardshift 0.10.0 — Equipment simulator</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas id="scene" aria-label="3D machinery practice yard"></canvas>
+    <div id="shade"></div>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 44 36" fill="currentColor">
+          <path d="M0 2h10l7 11-5 8zm15 0h10l-5 8zM31 2h12L23 34H11z" /></svg
+        >YARD<span>SHIFT</span>
+      </div>
+      <div class="divider"></div>
+      <button id="machine" title="Choose equipment (M)">
+        <i></i><span></span><b data-i="ChevronDown"></b>
+      </button>
+      <div id="location"><b data-i="Warehouse"></b><span>Warehouse 01</span></div>
+      <div class="tools">
+        <button id="helper" title="Toggle helper (6)" aria-pressed="true">Helper <b>On</b></button>
+        <button id="lab" aria-label="Load lab and stability margin">
+          <b>Load lab</b><span id="reserve">—</span>
+        </button>
+        <button id="weather" title="Daylight, dusk or rain (4)" aria-label="Change conditions"></button>
+        <button id="sound" title="Sound (V)"></button>
+        <button id="settings" title="Settings"><b data-i="Settings"></b></button>
+        <button id="fullscreen" title="Full screen"><b data-i="Maximize"></b></button>
+        <button id="pause" title="Pause (Esc)"><b data-i="Pause"></b></button>
+      </div>
+    </header>
+    <div id="hud">
+      <button class="panel" id="drill" title="Choose practice drill">
+        <div class="eyebrow"><b data-i="Flag"></b><span id="index"></span><span id="stage"></span></div>
+        <strong id="title"></strong>
+        <div id="step"></div>
+        <div id="hint"></div>
+        <div id="segments"></div>
+      </button>
+      <button id="map" class="panel" title="Expand map">
+        <canvas width="440" height="358"></canvas><small>N</small><b data-i="Expand"></b>
+      </button>
+      <div id="marker">
+        <div><b data-i="Package"></b><span></span></div>
+        <i></i>
+      </div>
+      <div id="notice" role="status"></div>
+      <div class="lower">
+        <div id="telemetry" class="panel" hidden></div>
+        <button id="gauges" class="panel"></button>
+        <div class="cameras">
+          <button id="camera" class="panel" title="Cycle camera (C)">
+            <b data-i="Video"></b><span></span><small>C</small>
+          </button>
+          <button
+            id="detail"
+            class="panel"
+            title="Inspect frame, cab and attachment (1–3)"
+            aria-label="Inspect machine"
+          >
+            <b data-i="ScanSearch"></b>
+          </button>
+          <button id="reset" class="panel" title="Restart drill"><b data-i="RotateCcw"></b></button>
+        </div>
+      </div>
+      <div id="touch"></div>
+      <footer>
+        <div id="keys"></div>
+        <button id="help"><b data-i="Gamepad2"></b>Controls<small>H</small></button>
+      </footer>
+    </div>
+    <dialog id="modal"></dialog>
+    <div id="loading">
+      <div class="brand">YARD<span>SHIFT</span></div>
+      <div class="line"></div>
+      <span>Preparing the yard</span>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

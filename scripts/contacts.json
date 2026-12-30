@@ -1,0 +1,1586 @@
+[
+  {
+    "index": 1,
+    "id": "titan",
+    "pair": "Inner_stage ↔ Mast",
+    "tag": "height 9",
+    "parts": [
+      "Inner_stage_1",
+      "T30 roller chain"
+    ],
+    "point": [
+      -0.173,
+      1.889,
+      -1.388
+    ],
+    "correction": "Rerouted roller chains around raised sheaves and set back the fixed mast tie on end webs."
+  },
+  {
+    "index": 2,
+    "id": "titan",
+    "pair": "Mast ↔ Sheave_L",
+    "tag": "height 48",
+    "parts": [
+      "Sheave_L_1",
+      "T30 roller chain"
+    ],
+    "point": [
+      -0.183,
+      2.042,
+      -1.382
+    ],
+    "correction": "Rerouted roller chains around raised sheaves and set back the fixed mast tie on end webs."
+  },
+  {
+    "index": 3,
+    "id": "titan",
+    "pair": "Mast ↔ Sheave_R",
+    "tag": "height 48",
+    "parts": [
+      "Sheave_R_1",
+      "T30 roller chain"
+    ],
+    "point": [
+      0.145,
+      2.042,
+      -1.382
+    ],
+    "correction": "Rerouted roller chains around raised sheaves and set back the fixed mast tie on end webs."
+  },
+  {
+    "index": 4,
+    "id": "titan",
+    "pair": "Mast ↔ Mast",
+    "tag": "height 48",
+    "parts": [
+      "Mast_1",
+      "T30 roller chain"
+    ],
+    "point": [
+      -0.188,
+      2.091,
+      -1.317
+    ],
+    "correction": "Rerouted roller chains around raised sheaves and set back the fixed mast tie on end webs."
+  },
+  {
+    "index": 5,
+    "id": "titan",
+    "pair": "Tilt_piston_L ↔ Tilt_ram_L",
+    "tag": "tilt",
+    "parts": [
+      "Tilt_piston_L_1",
+      "Tilt_ram_L_3"
+    ],
+    "point": [
+      -0.391,
+      0.919,
+      -0.7
+    ],
+    "correction": "Matched the exposed rod length to the gland and moving tilt pin."
+  },
+  {
+    "index": 6,
+    "id": "titan",
+    "pair": "Tilt_piston_R ↔ Tilt_ram_R",
+    "tag": "tilt",
+    "parts": [
+      "Tilt_piston_R_1",
+      "Tilt_ram_R_3"
+    ],
+    "point": [
+      0.351,
+      0.919,
+      -0.7
+    ],
+    "correction": "Matched the exposed rod length to the gland and moving tilt pin."
+  },
+  {
+    "index": 7,
+    "id": "flt-scout",
+    "pair": "Butterfly throttle ↔ Tiller yoke",
+    "tag": "travel 48",
+    "parts": [
+      "Tiller yoke / details",
+      "Two-way drive paddles"
+    ],
+    "point": [
+      -0.145,
+      1.194,
+      1.106
+    ],
+    "correction": "Gave the throttle paddles room to rotate past the drive grips."
+  },
+  {
+    "index": 8,
+    "id": "atlas",
+    "pair": "Telescopic outrigger ↔ Telescopic outrigger",
+    "tag": "jack 96",
+    "parts": [
+      "Telescopic outrigger / metal",
+      "Telescopic outrigger / metal"
+    ],
+    "point": [
+      3.476,
+      1.527,
+      -2.903
+    ],
+    "correction": "Replaced stretched outriggers with pivoting slides, fixed fittings and a moving jack rod."
+  },
+  {
+    "index": 9,
+    "id": "atlas",
+    "pair": "Stabilized carrier ↔ Telescopic outrigger",
+    "tag": "jack 288",
+    "parts": [
+      "Telescopic outrigger / paint",
+      "Stabilized carrier / metal"
+    ],
+    "point": [
+      2.897,
+      1.171,
+      -1.365
+    ],
+    "correction": "Moved the slide hinges and saddle clear of mudguards or crawler shoes."
+  },
+  {
+    "index": 10,
+    "id": "atlas",
+    "pair": "Luffing ram and pressure rail ↔ Slewing platform",
+    "tag": "boom 768",
+    "parts": [
+      "Slewing platform / paint",
+      "Luffing ram and pressure rail / rubber"
+    ],
+    "point": [
+      -0.794,
+      2.449,
+      -0.594
+    ],
+    "correction": "Raised the heel trunnions and moved pressure rails into a clear cylinder bay."
+  },
+  {
+    "index": 11,
+    "id": "atlas",
+    "pair": "Drum to heel ↔ Slewing platform",
+    "tag": "boom 864",
+    "parts": [
+      "Slewing platform / metal",
+      "Drum to heel / metal"
+    ],
+    "point": [
+      -0.002,
+      4.04,
+      0.866
+    ],
+    "correction": "Repositioned the fairlead and routed the hoist line from the drum tangent."
+  },
+  {
+    "index": 12,
+    "id": "atlas",
+    "pair": "Extension 1 ↔ Slewing platform",
+    "tag": "boom 1248",
+    "parts": [
+      "Extension 1 / rubber",
+      "Slewing platform / paint"
+    ],
+    "point": [
+      -0.458,
+      3.341,
+      -0.029
+    ],
+    "correction": "Recessed power housings and spaced the cab and heel cheeks away from the moving boom."
+  },
+  {
+    "index": 13,
+    "id": "summit",
+    "pair": "Telescopic outrigger ↔ Telescopic outrigger",
+    "tag": "jack 96",
+    "parts": [
+      "Telescopic outrigger / metal",
+      "Telescopic outrigger / metal"
+    ],
+    "point": [
+      -2.803,
+      1.162,
+      -2.936
+    ],
+    "correction": "Replaced stretched outriggers with pivoting slides, fixed fittings and a moving jack rod."
+  },
+  {
+    "index": 14,
+    "id": "summit",
+    "pair": "Luffing ram and pressure rail ↔ Slewing platform",
+    "tag": "boom 144",
+    "parts": [
+      "Luffing ram and pressure rail / metal",
+      "Slewing platform / metal"
+    ],
+    "point": [
+      0.841,
+      3.488,
+      -1.314
+    ],
+    "correction": "Raised the heel trunnions and moved pressure rails into a clear cylinder bay."
+  },
+  {
+    "index": 15,
+    "id": "summit",
+    "pair": "Extension 1 ↔ Luffing ram and pressure rail",
+    "tag": "boom",
+    "parts": [
+      "Extension 1 / paint",
+      "Luffing ram and pressure rail / metal"
+    ],
+    "point": [
+      -0.52,
+      3.591,
+      -2.007
+    ],
+    "correction": "Separated the ram pins from the extension tube and adjusted barrel length."
+  },
+  {
+    "index": 16,
+    "id": "summit",
+    "pair": "Exposed piston ↔ Slewing platform",
+    "tag": "boom 720",
+    "parts": [
+      "Exposed piston / metal",
+      "Slewing platform / paint"
+    ],
+    "point": [
+      -0.711,
+      4.167,
+      -1.413
+    ],
+    "correction": "Set the rod and cylinder axes outboard of the boom and cleared the cab apron."
+  },
+  {
+    "index": 17,
+    "id": "summit",
+    "pair": "Drum to heel ↔ Slewing platform",
+    "tag": "boom 768",
+    "parts": [
+      "Slewing platform / metal",
+      "Drum to heel / metal"
+    ],
+    "point": [
+      0,
+      4.193,
+      0.871
+    ],
+    "correction": "Repositioned the fairlead and routed the hoist line from the drum tangent."
+  },
+  {
+    "index": 18,
+    "id": "summit",
+    "pair": "Extension 1 ↔ Slewing platform",
+    "tag": "boom 1152",
+    "parts": [
+      "Extension 1 / rubber",
+      "Slewing platform / paint"
+    ],
+    "point": [
+      -0.458,
+      3.492,
+      -0.028
+    ],
+    "correction": "Recessed power housings and spaced the cab and heel cheeks away from the moving boom."
+  },
+  {
+    "index": 19,
+    "id": "summit",
+    "pair": "Slewing platform ↔ Stabilized carrier",
+    "tag": "slew 192",
+    "parts": [
+      "Stabilized carrier / rubber",
+      "Slewing platform / paint"
+    ],
+    "point": [
+      -0.728,
+      2.33,
+      1.806
+    ],
+    "correction": "Lowered the rear cooler and raised the platform braces along the sweep."
+  },
+  {
+    "index": 20,
+    "id": "meridian",
+    "pair": "Telescopic outrigger ↔ Telescopic outrigger",
+    "tag": "jack 96",
+    "parts": [
+      "Telescopic outrigger / metal",
+      "Telescopic outrigger / metal"
+    ],
+    "point": [
+      3.476,
+      1.527,
+      -2.803
+    ],
+    "correction": "Replaced stretched outriggers with pivoting slides, fixed fittings and a moving jack rod."
+  },
+  {
+    "index": 21,
+    "id": "meridian",
+    "pair": "Luffing ram and pressure rail ↔ Slewing platform",
+    "tag": "boom 96",
+    "parts": [
+      "Luffing ram and pressure rail / metal",
+      "Slewing platform / metal"
+    ],
+    "point": [
+      0.844,
+      3.136,
+      -1.314
+    ],
+    "correction": "Raised the heel trunnions and moved pressure rails into a clear cylinder bay."
+  },
+  {
+    "index": 22,
+    "id": "meridian",
+    "pair": "Drum to heel ↔ Slewing platform",
+    "tag": "boom 720",
+    "parts": [
+      "Slewing platform / metal",
+      "Drum to heel / metal"
+    ],
+    "point": [
+      0,
+      3.844,
+      0.874
+    ],
+    "correction": "Repositioned the fairlead and routed the hoist line from the drum tangent."
+  },
+  {
+    "index": 23,
+    "id": "meridian",
+    "pair": "Extension 1 ↔ Slewing platform",
+    "tag": "boom 1104",
+    "parts": [
+      "Extension 1 / rubber",
+      "Slewing platform / paint"
+    ],
+    "point": [
+      -0.458,
+      3.142,
+      -0.027
+    ],
+    "correction": "Recessed power housings and spaced the cab and heel cheeks away from the moving boom."
+  },
+  {
+    "index": 24,
+    "id": "tundra",
+    "pair": "Luffing ram and pressure rail ↔ Slewing platform",
+    "tag": "boom 96",
+    "parts": [
+      "Luffing ram and pressure rail / metal",
+      "Slewing platform / metal"
+    ],
+    "point": [
+      0.84,
+      3.107,
+      -1.314
+    ],
+    "correction": "Raised the heel trunnions and moved pressure rails into a clear cylinder bay."
+  },
+  {
+    "index": 25,
+    "id": "tundra",
+    "pair": "Drum to heel ↔ Slewing platform",
+    "tag": "boom 960",
+    "parts": [
+      "Slewing platform / metal",
+      "Drum to heel / metal"
+    ],
+    "point": [
+      0,
+      3.842,
+      0.87
+    ],
+    "correction": "Repositioned the fairlead and routed the hoist line from the drum tangent."
+  },
+  {
+    "index": 26,
+    "id": "tundra",
+    "pair": "Extension 1 ↔ Slewing platform",
+    "tag": "boom 1440",
+    "parts": [
+      "Extension 1 / rubber",
+      "Slewing platform / paint"
+    ],
+    "point": [
+      -0.458,
+      3.142,
+      -0.028
+    ],
+    "correction": "Recessed power housings and spaced the cab and heel cheeks away from the moving boom."
+  },
+  {
+    "index": 27,
+    "id": "mantis",
+    "pair": "Telescopic outrigger ↔ Telescopic outrigger",
+    "tag": "jack 48",
+    "parts": [
+      "Telescopic outrigger / paint",
+      "Telescopic outrigger / paint"
+    ],
+    "point": [
+      -2.692,
+      0.354,
+      -2.183
+    ],
+    "correction": "Replaced stretched outriggers with pivoting slides, fixed fittings and a moving jack rod."
+  },
+  {
+    "index": 28,
+    "id": "mantis",
+    "pair": "Slewing platform ↔ Telescopic outrigger",
+    "tag": "jack 144",
+    "parts": [
+      "Telescopic outrigger / metal",
+      "Slewing platform / paint"
+    ],
+    "point": [
+      -1.358,
+      1.111,
+      -1.362
+    ],
+    "correction": "Replaced the high folding support with a low, pivoting telescopic slide."
+  },
+  {
+    "index": 29,
+    "id": "mantis",
+    "pair": "Stabilized carrier ↔ Telescopic outrigger",
+    "tag": "jack 288",
+    "parts": [
+      "Telescopic outrigger / paint",
+      "Track shoes"
+    ],
+    "point": [
+      -0.848,
+      0.548,
+      1.207
+    ],
+    "correction": "Moved the slide hinges and saddle clear of mudguards or crawler shoes."
+  },
+  {
+    "index": 30,
+    "id": "mantis",
+    "pair": "Extension 1 ↔ Slewing platform",
+    "tag": "boom 384",
+    "parts": [
+      "Extension 1 / paint",
+      "Slewing platform / paint"
+    ],
+    "point": [
+      0.467,
+      2.152,
+      -0.762
+    ],
+    "correction": "Recessed power housings and spaced the cab and heel cheeks away from the moving boom."
+  },
+  {
+    "index": 31,
+    "id": "mantis",
+    "pair": "Extension 1 ↔ Luffing ram and pressure rail",
+    "tag": "boom 432",
+    "parts": [
+      "Extension 1 / paint",
+      "Luffing ram and pressure rail / metal"
+    ],
+    "point": [
+      -0.405,
+      2.129,
+      -1.431
+    ],
+    "correction": "Separated the ram pins from the extension tube and adjusted barrel length."
+  },
+  {
+    "index": 32,
+    "id": "mantis",
+    "pair": "Exposed piston ↔ Slewing platform",
+    "tag": "boom 672",
+    "parts": [
+      "Slewing platform / paint",
+      "Exposed piston / metal"
+    ],
+    "point": [
+      -0.529,
+      2.88,
+      -1.106
+    ],
+    "correction": "Set the rod and cylinder axes outboard of the boom and cleared the cab apron."
+  },
+  {
+    "index": 33,
+    "id": "mantis",
+    "pair": "Drum to heel ↔ Slewing platform",
+    "tag": "boom 768",
+    "parts": [
+      "Slewing platform / metal",
+      "Drum to heel / metal"
+    ],
+    "point": [
+      -0.006,
+      2.569,
+      0.457
+    ],
+    "correction": "Repositioned the fairlead and routed the hoist line from the drum tangent."
+  },
+  {
+    "index": 34,
+    "id": "mantis",
+    "pair": "Slewing platform ↔ Telescoping hoist line",
+    "tag": "boom 960",
+    "parts": [
+      "Telescoping hoist line / metal",
+      "Slewing platform / metal"
+    ],
+    "point": [
+      -0.013,
+      2.547,
+      0.451
+    ],
+    "correction": "Separated the winch, redirect sheave and cable route on the compact crane."
+  },
+  {
+    "index": 35,
+    "id": "mantis",
+    "pair": "Running sheave ↔ Slewing platform",
+    "tag": "boom 960",
+    "parts": [
+      "Slewing platform / metal",
+      "Running sheave / metal"
+    ],
+    "point": [
+      -0.076,
+      2.407,
+      0.434
+    ],
+    "correction": "Separated the winch, redirect sheave and cable route on the compact crane."
+  },
+  {
+    "index": 36,
+    "id": "mantis",
+    "pair": "Slewing platform ↔ Stabilized carrier",
+    "tag": "slew 288",
+    "parts": [
+      "Slewing platform / paint",
+      "Stabilized carrier / paint"
+    ],
+    "point": [
+      -0.505,
+      0.96,
+      1.539
+    ],
+    "correction": "Lowered the carrier control bank below the rotating frame."
+  },
+  {
+    "index": 37,
+    "id": "mantis",
+    "pair": "Extension 1 ↔ Extension 2",
+    "tag": "extension",
+    "parts": [
+      "Extension 2 / metal",
+      "Extension 1 / details"
+    ],
+    "point": [
+      0.105,
+      4.366,
+      -3.291
+    ],
+    "correction": "Moved the extension transducer line and clamps behind the sliding collar."
+  },
+  {
+    "index": 38,
+    "id": "brutus",
+    "pair": "Luffing pendant ↔ Running sheave",
+    "tag": "boom 48",
+    "parts": [
+      "Luffing pendant / paint",
+      "Running sheave / paint"
+    ],
+    "point": [
+      -0.486,
+      6.362,
+      1.825
+    ],
+    "correction": "Routed the pendant outside the A-frame sheave flanges."
+  },
+  {
+    "index": 39,
+    "id": "brutus",
+    "pair": "Boom elevation ↔ Hydraulic cylinder",
+    "tag": "boom 432",
+    "parts": [
+      "Boom elevation / paint",
+      "Hydraulic cylinder / metal"
+    ],
+    "point": [
+      -0.519,
+      3.185,
+      -1.213
+    ],
+    "correction": "Offset the equalizer cylinders from the lattice splice plates."
+  },
+  {
+    "index": 40,
+    "id": "brutus",
+    "pair": "Drum to heel ↔ Slewing platform",
+    "tag": "boom 720",
+    "parts": [
+      "Slewing platform / metal",
+      "Drum to heel / metal"
+    ],
+    "point": [
+      0,
+      4.133,
+      1.224
+    ],
+    "correction": "Repositioned the fairlead and routed the hoist line from the drum tangent."
+  },
+  {
+    "index": 41,
+    "id": "kestrel",
+    "pair": "Running sheave ↔ Warning lamp",
+    "tag": "rope 96",
+    "parts": [
+      "Running sheave / paint",
+      ""
+    ],
+    "point": [
+      -0.086,
+      22.702,
+      -9.947
+    ],
+    "correction": "Moved the two head lamps clear of the spinning sheave."
+  },
+  {
+    "index": 42,
+    "id": "kestrel",
+    "pair": "Luffing pendant ↔ Running sheave",
+    "tag": "boom 48",
+    "parts": [
+      "Luffing pendant / paint",
+      "Running sheave / paint"
+    ],
+    "point": [
+      -0.486,
+      16.271,
+      1.823
+    ],
+    "correction": "Routed the pendant outside the A-frame sheave flanges."
+  },
+  {
+    "index": 43,
+    "id": "kestrel",
+    "pair": "Boom elevation ↔ Hydraulic cylinder",
+    "tag": "boom 480",
+    "parts": [
+      "Boom elevation / paint",
+      "Hydraulic cylinder / metal"
+    ],
+    "point": [
+      -0.519,
+      13.095,
+      -1.213
+    ],
+    "correction": "Offset the equalizer cylinders from the lattice splice plates."
+  },
+  {
+    "index": 44,
+    "id": "kestrel",
+    "pair": "Drum to heel ↔ Slewing platform",
+    "tag": "boom 912",
+    "parts": [
+      "Slewing platform / metal",
+      "Drum to heel / metal"
+    ],
+    "point": [
+      -0.004,
+      14.044,
+      1.23
+    ],
+    "correction": "Repositioned the fairlead and routed the hoist line from the drum tangent."
+  },
+  {
+    "index": 45,
+    "id": "spire",
+    "pair": "Jib trolley ↔ Slewing platform",
+    "tag": "extension 240",
+    "parts": [
+      "Slewing platform / metal",
+      "Jib trolley / metal"
+    ],
+    "point": [
+      -0.673,
+      14.27,
+      -11.007
+    ],
+    "correction": "Reduced trolley axle overhang and moved the roller cheeks outside the lower truss."
+  },
+  {
+    "index": 46,
+    "id": "vertex",
+    "pair": "Jib trolley ↔ Traverse drive",
+    "tag": "extension 48",
+    "parts": [
+      "Jib trolley / paint",
+      "Traverse drive / details"
+    ],
+    "point": [
+      -0.765,
+      11.999,
+      -8.162
+    ],
+    "correction": "Mounted the traverse motor below the trolley and inside the inspection walkway."
+  },
+  {
+    "index": 47,
+    "id": "vertex",
+    "pair": "Jib trolley ↔ Slewing platform",
+    "tag": "extension 288",
+    "parts": [
+      "Slewing platform / metal",
+      "Jib trolley / metal"
+    ],
+    "point": [
+      -0.701,
+      12.302,
+      -11.027
+    ],
+    "correction": "Reduced trolley axle overhang and moved the roller cheeks outside the lower truss."
+  },
+  {
+    "index": 48,
+    "id": "granite",
+    "pair": "Chromed actuator ↔ Granite 18",
+    "tag": "lift 48",
+    "parts": [
+      "Granite 18 / metal",
+      "Chromed actuator / metal"
+    ],
+    "point": [
+      -0.664,
+      1.137,
+      -0.032
+    ],
+    "correction": "Moved the telescopic tipping ram clear of chassis fasteners."
+  },
+  {
+    "index": 49,
+    "id": "granite",
+    "pair": "Discharge latch ↔ Reflective chevrons",
+    "tag": "lift 96",
+    "parts": [
+      "Discharge latch / metal",
+      "Reflective chevrons / details"
+    ],
+    "point": [
+      -1.058,
+      1.595,
+      3.981
+    ],
+    "correction": "Set the discharge latch outside the moving gate face and shortened its catch pin."
+  },
+  {
+    "index": 50,
+    "id": "terra",
+    "pair": "Articulated front frame ↔ Hydraulic barrel",
+    "tag": "steer 9",
+    "parts": [
+      "Articulated front frame / paint",
+      "Hydraulic barrel / paint"
+    ],
+    "point": [
+      -0.512,
+      1.025,
+      -0.278
+    ],
+    "correction": "Mounted the steering cylinder eyes on vertical pins between clevis plates."
+  },
+  {
+    "index": 51,
+    "id": "terra",
+    "pair": "Hydraulic barrel ↔ Terra AD 32",
+    "tag": "steer 48",
+    "parts": [
+      "Hydraulic barrel / paint",
+      "Flexible hydraulic lines"
+    ],
+    "point": [
+      -0.575,
+      1.049,
+      0.033
+    ],
+    "correction": "Routed the steering hoses above the pivot and set the tipper feed inside the wheel envelope."
+  },
+  {
+    "index": 52,
+    "id": "terra",
+    "pair": "Articulated front frame ↔ Tipping body",
+    "tag": "steer 96",
+    "parts": [
+      "Articulated front frame / paint",
+      "Tipping body / details"
+    ],
+    "point": [
+      -1.35,
+      3.156,
+      -0.934
+    ],
+    "correction": "Shortened the bed visor, moved the cab and stacks forward and reshaped the tractor fairing."
+  },
+  {
+    "index": 53,
+    "id": "terra",
+    "pair": "Articulated front frame ↔ Terra AD 32",
+    "tag": "steer 96",
+    "parts": [
+      "Articulated front frame / paint",
+      "Flexible hydraulic lines"
+    ],
+    "point": [
+      -0.396,
+      1.291,
+      -0.04
+    ],
+    "correction": "Routed the steering hoses above the pivot and set the tipper feed inside the wheel envelope."
+  },
+  {
+    "index": 54,
+    "id": "terra",
+    "pair": "Chromed actuator ↔ Terra AD 32",
+    "tag": "steer 96",
+    "parts": [
+      "Chromed actuator / metal",
+      "Terra AD 32 / paint"
+    ],
+    "point": [
+      0.19,
+      1.061,
+      -0.193
+    ],
+    "correction": "Mounted the steering cylinder eyes on vertical pins between clevis plates."
+  },
+  {
+    "index": 55,
+    "id": "terra",
+    "pair": "Discharge latch ↔ Top-hung discharge gate",
+    "tag": "lift 96",
+    "parts": [
+      "Discharge latch / metal",
+      "Top-hung discharge gate / details"
+    ],
+    "point": [
+      -1.372,
+      1.955,
+      5.014
+    ],
+    "correction": "Set the discharge latch outside the moving gate face and shortened its catch pin."
+  },
+  {
+    "index": 56,
+    "id": "quarry",
+    "pair": "Crushed rock ↔ Tipping body",
+    "tag": "lift 1056",
+    "parts": [
+      "Tipping body / paint",
+      "Broken aggregate"
+    ],
+    "point": [
+      -1.884,
+      3.444,
+      2.791
+    ],
+    "correction": "Kept the moving aggregate inside the return flanges as the load drains."
+  },
+  {
+    "index": 57,
+    "id": "forge",
+    "pair": "Articulated front frame ↔ Hydraulic barrel",
+    "tag": "steer",
+    "parts": [
+      "Articulated front frame / paint",
+      "Hydraulic barrel / paint"
+    ],
+    "point": [
+      -0.614,
+      0.83,
+      -0.136
+    ],
+    "correction": "Mounted the steering cylinder eyes on vertical pins between clevis plates."
+  },
+  {
+    "index": 58,
+    "id": "forge",
+    "pair": "Chromed actuator ↔ Forge WL 5",
+    "tag": "steer",
+    "parts": [
+      "Forge WL 5 / paint",
+      "Chromed actuator / metal"
+    ],
+    "point": [
+      0.238,
+      0.938,
+      -0.136
+    ],
+    "correction": "Mounted the steering cylinder eyes on vertical pins between clevis plates."
+  },
+  {
+    "index": 59,
+    "id": "forge",
+    "pair": "Boom ↔ Forge WL 5",
+    "tag": "lift 240",
+    "parts": [
+      "Forge WL 5 / paint",
+      "Boom / details"
+    ],
+    "point": [
+      -0.738,
+      1.932,
+      -0.663
+    ],
+    "correction": "Set the cab and wipers back from the lift arm and tilt ram."
+  },
+  {
+    "index": 60,
+    "id": "forge",
+    "pair": "Forge WL 5 ↔ Hydraulic barrel",
+    "tag": "lift",
+    "parts": [
+      "Hydraulic barrel / paint",
+      "Forge WL 5 / paint"
+    ],
+    "point": [
+      0.065,
+      2.333,
+      -0.771
+    ],
+    "correction": "Set the cab and wipers back from the lift arm and tilt ram."
+  },
+  {
+    "index": 61,
+    "id": "forge",
+    "pair": "Bucket idler links ↔ Hydraulic barrel",
+    "tag": "curl 96",
+    "parts": [
+      "Bucket idler links / paint",
+      "Hydraulic barrel / paint"
+    ],
+    "point": [
+      -0.084,
+      3.166,
+      -1.375
+    ],
+    "correction": "Spaced the idler cheeks around a narrower tilt barrel."
+  },
+  {
+    "index": 62,
+    "id": "forge",
+    "pair": "Bucket ↔ Bucket idler links",
+    "tag": "curl",
+    "parts": [
+      "Bucket / metal",
+      "Bucket idler links / paint"
+    ],
+    "point": [
+      -0.183,
+      3.401,
+      -1.811
+    ],
+    "correction": "Repositioned both wrist pivots and modified the bucket back plate while retaining rigid link lengths."
+  },
+  {
+    "index": 63,
+    "id": "forge",
+    "pair": "Bucket ↔ Chromed actuator",
+    "tag": "curl",
+    "parts": [
+      "Bucket / paint",
+      "Chromed actuator / metal"
+    ],
+    "point": [
+      -0.009,
+      3.407,
+      -1.794
+    ],
+    "correction": "Repositioned both wrist pivots and modified the bucket back plate while retaining rigid link lengths."
+  },
+  {
+    "index": 64,
+    "id": "bobtail",
+    "pair": "Bobtail CT 14 ↔ Bobtail CT 14",
+    "tag": "steer 9",
+    "parts": [
+      "Bobtail CT 14 / paint",
+      "Track grousers"
+    ],
+    "point": [
+      0.623,
+      0.589,
+      0.931
+    ],
+    "correction": "Reprofiled track guards, bolts and motor case above the rotating grousers."
+  },
+  {
+    "index": 65,
+    "id": "strata",
+    "pair": "Strata EX 22 ↔ Strata EX 22",
+    "tag": "steer 9",
+    "parts": [
+      "Strata EX 22 / rubber",
+      "Track shoes"
+    ],
+    "point": [
+      -1.451,
+      0.07,
+      1.737
+    ],
+    "correction": "Reduced the excavator track end radius and narrowed the carriage and slew skirt."
+  },
+  {
+    "index": 66,
+    "id": "strata",
+    "pair": "Chromed actuator ↔ Superstructure",
+    "tag": "lift 288",
+    "parts": [
+      "Chromed actuator / metal",
+      "Superstructure / paint"
+    ],
+    "point": [
+      -0.09,
+      2.715,
+      -1.568
+    ],
+    "correction": "Cleared the twin rods from cab mirrors and the side compartment."
+  },
+  {
+    "index": 67,
+    "id": "strata",
+    "pair": "Boom ↔ Chromed actuator",
+    "tag": "lift 384",
+    "parts": [
+      "Boom / metal",
+      "Chromed actuator / metal"
+    ],
+    "point": [
+      0.134,
+      2.642,
+      -2.489
+    ],
+    "correction": "Spaced lift pins away from the boom plates."
+  },
+  {
+    "index": 68,
+    "id": "strata",
+    "pair": "Boom ↔ Superstructure",
+    "tag": "lift",
+    "parts": [
+      "Boom / paint",
+      "Superstructure / metal"
+    ],
+    "point": [
+      0.22,
+      1.512,
+      -1.344
+    ],
+    "correction": "Offset the cab fittings and lift mounts outside the inner boom path."
+  },
+  {
+    "index": 69,
+    "id": "cobalt",
+    "pair": "Cobalt WX 15 ↔ Wheel",
+    "tag": "steer",
+    "parts": [
+      "Wheel / rubber",
+      "Cobalt WX 15 / metal"
+    ],
+    "point": [
+      -0.637,
+      0.516,
+      -1.266
+    ],
+    "correction": "Brought the front axle collars inboard of the steered tyres."
+  },
+  {
+    "index": 70,
+    "id": "cobalt",
+    "pair": "Dipper ↔ Superstructure",
+    "tag": "lift 9",
+    "parts": [
+      "Flexible hydraulic lines",
+      "Dipper / details"
+    ],
+    "point": [
+      0.129,
+      4.125,
+      -3.809
+    ],
+    "correction": "Moved the hydraulic service loop outboard of the dipper fittings."
+  },
+  {
+    "index": 71,
+    "id": "cobalt",
+    "pair": "Chromed actuator ↔ Superstructure",
+    "tag": "lift 192",
+    "parts": [
+      "Chromed actuator / metal",
+      "Superstructure / paint"
+    ],
+    "point": [
+      -0.091,
+      2.763,
+      -1.541
+    ],
+    "correction": "Cleared the twin rods from cab mirrors and the side compartment."
+  },
+  {
+    "index": 72,
+    "id": "ridge",
+    "pair": "Ridge D 8 ↔ Ridge D 8",
+    "tag": "steer 48",
+    "parts": [
+      "Ridge D 8 / paint",
+      "Track grousers"
+    ],
+    "point": [
+      -0.816,
+      0.959,
+      -1.665
+    ],
+    "correction": "Raised the frame ledge above the dozer tracks and reduced end roller radius."
+  },
+  {
+    "index": 73,
+    "id": "ridge",
+    "pair": "Grading blade ↔ Hydraulic barrel",
+    "tag": "curl 96",
+    "parts": [
+      "Grading blade / paint",
+      "Hydraulic barrel / paint"
+    ],
+    "point": [
+      -1.11,
+      1.789,
+      -2.538
+    ],
+    "correction": "Shortened the lift barrel to clear the blade pin in combined pitch and lift."
+  },
+  {
+    "index": 74,
+    "id": "stride",
+    "pair": "Articulated front frame ↔ Stride V 12",
+    "tag": "steer",
+    "parts": [
+      "Articulated front frame / paint",
+      "Stride V 12 / metal"
+    ],
+    "point": [
+      -0.898,
+      0.76,
+      0.089
+    ],
+    "correction": "Set the steps aft of the steering joint and raised the brace."
+  },
+  {
+    "index": 75,
+    "id": "stride",
+    "pair": "Chromed actuator ↔ Stride V 12",
+    "tag": "steer",
+    "parts": [
+      "Stride V 12 / paint",
+      "Chromed actuator / metal"
+    ],
+    "point": [
+      0.169,
+      0.827,
+      -0.108
+    ],
+    "correction": "Mounted the steering cylinder eyes on vertical pins between clevis plates."
+  },
+  {
+    "index": 76,
+    "id": "aisle",
+    "pair": "Pin-to-pin linkage ↔ Pivot A20",
+    "tag": "steer 9",
+    "parts": [
+      "Pivot A20 / details",
+      "Pin-to-pin linkage / details"
+    ],
+    "point": [
+      0.238,
+      0.367,
+      -0.084
+    ],
+    "correction": "Replaced the crosswise hinge with a vertical kingpin between the two cylinders."
+  },
+  {
+    "index": 77,
+    "id": "aisle",
+    "pair": "Front module ↔ Pivot A20",
+    "tag": "steer 48",
+    "parts": [
+      "Front module / details",
+      "Pivot A20 / details"
+    ],
+    "point": [
+      -0.219,
+      0.354,
+      -0.034
+    ],
+    "correction": "Replaced the crosswise hinge with a vertical kingpin between the two cylinders."
+  },
+  {
+    "index": 78,
+    "id": "tandem",
+    "pair": "Hoist trolley ↔ Rope drum",
+    "tag": "hook 144",
+    "parts": [
+      "Rope drum / details",
+      "Hoist trolley / details"
+    ],
+    "point": [
+      -8.469,
+      13.686,
+      -5.81
+    ],
+    "correction": "Raised the rope drum and its bearings above the trolley crossmembers."
+  },
+  {
+    "index": 79,
+    "id": "harbour",
+    "pair": "Pin-to-pin linkage ↔ Telescoping lattice and crown",
+    "tag": "extension 576",
+    "parts": [
+      "Pin-to-pin linkage / details",
+      "Telescoping lattice and crown / details"
+    ],
+    "point": [
+      0.363,
+      17.558,
+      -12.927
+    ],
+    "correction": "Routed pendant and hoist lines through outboard lugs outside the marine lattice."
+  },
+  {
+    "index": 80,
+    "id": "harbour",
+    "pair": "Marine lattice boom ↔ Pin-to-pin linkage",
+    "tag": "extension 1680",
+    "parts": [
+      "Pin-to-pin linkage / details",
+      "Marine lattice boom / details"
+    ],
+    "point": [
+      8.854,
+      12.31,
+      1.775
+    ],
+    "correction": "Routed pendant and hoist lines through outboard lugs outside the marine lattice."
+  },
+  {
+    "index": 81,
+    "id": "roughdeck",
+    "pair": "Levelling jack ↔ Vertical ram",
+    "tag": "leg 144",
+    "parts": [
+      "Vertical ram / details",
+      "Levelling jack / details"
+    ],
+    "point": [
+      -1.746,
+      0.592,
+      -2.117
+    ],
+    "correction": "Terminated the exposed piston between the foot and lower gland."
+  },
+  {
+    "index": 82,
+    "id": "joint",
+    "pair": "Pin-to-pin linkage ↔ Slew bearing",
+    "tag": "lift 624",
+    "parts": [
+      "Slew bearing / details",
+      "Pin-to-pin linkage / details"
+    ],
+    "point": [
+      -0.002,
+      1.696,
+      -1.004
+    ],
+    "correction": "Raised the lower ram base and separated the flexible line from the rotating power unit."
+  },
+  {
+    "index": 83,
+    "id": "service",
+    "pair": "Carrier ↔ Tread and hub",
+    "tag": "travel 48",
+    "parts": [
+      "Tread and hub / details",
+      "Hinged service door"
+    ],
+    "point": [
+      -1.117,
+      0.612,
+      -0.973
+    ],
+    "correction": "Shortened the service cabinet and moved its fittings between the axles."
+  },
+  {
+    "index": 84,
+    "id": "service",
+    "pair": "Pin-to-pin linkage ↔ Pin-to-pin linkage",
+    "tag": "G 9",
+    "parts": [
+      "Pin-to-pin linkage / details",
+      "Pin-to-pin linkage / details"
+    ],
+    "point": [
+      -1.168,
+      0.541,
+      3.414
+    ],
+    "correction": "Separated the sliding members, cylinder and pressure hose on each stabiliser."
+  },
+  {
+    "index": 85,
+    "id": "service",
+    "pair": "Outrigger saddle ↔ Pin-to-pin linkage",
+    "tag": "",
+    "parts": [
+      "Pin-to-pin linkage / details",
+      "Outrigger saddle / details"
+    ],
+    "point": [
+      -0.742,
+      1.045,
+      -3.286
+    ],
+    "correction": "Moved the arm end clear of the saddle and raised the piston mount."
+  },
+  {
+    "index": 86,
+    "id": "service",
+    "pair": "Levelling jack ↔ Vertical ram",
+    "tag": "leg 144",
+    "parts": [
+      "Vertical ram / details",
+      "Levelling jack / details"
+    ],
+    "point": [
+      -1.934,
+      0.592,
+      -3.338
+    ],
+    "correction": "Terminated the exposed piston between the foot and lower gland."
+  },
+  {
+    "index": 87,
+    "id": "arachne",
+    "pair": "Continuous tread ↔ Rubber track",
+    "tag": "steer 48",
+    "parts": [
+      "Rubber track / details",
+      "Continuous tread / details"
+    ],
+    "point": [
+      -0.384,
+      0.035,
+      -1.025
+    ],
+    "correction": "Matched the track backing and end rollers to the inner belt radius."
+  },
+  {
+    "index": 88,
+    "id": "arachne",
+    "pair": "Pin-to-pin linkage ↔ Pin-to-pin linkage",
+    "tag": "G 9",
+    "parts": [
+      "Pin-to-pin linkage / details",
+      "Pin-to-pin linkage / details"
+    ],
+    "point": [
+      -0.621,
+      0.541,
+      -1.444
+    ],
+    "correction": "Separated the sliding members, cylinder and pressure hose on each stabiliser."
+  },
+  {
+    "index": 89,
+    "id": "arachne",
+    "pair": "Pin-to-pin linkage ↔ Vertical ram",
+    "tag": "leg 9",
+    "parts": [
+      "Vertical ram / details",
+      "Pin-to-pin linkage / details"
+    ],
+    "point": [
+      -0.937,
+      0.56,
+      -1.497
+    ],
+    "correction": "Raised the piston and hose outlets above the vertical jack."
+  },
+  {
+    "index": 90,
+    "id": "arachne",
+    "pair": "Levelling jack ↔ Vertical ram",
+    "tag": "leg 144",
+    "parts": [
+      "Vertical ram / details",
+      "Levelling jack / details"
+    ],
+    "point": [
+      -1.796,
+      0.593,
+      -1.768
+    ],
+    "correction": "Terminated the exposed piston between the foot and lower gland."
+  },
+  {
+    "index": 91,
+    "id": "arachne",
+    "pair": "Pin-to-pin linkage ↔ Slew bearing",
+    "tag": "lift 672",
+    "parts": [
+      "Slew bearing / details",
+      "Pin-to-pin linkage / details"
+    ],
+    "point": [
+      -0.002,
+      1.41,
+      -0.68
+    ],
+    "correction": "Raised the lower ram base and separated the flexible line from the rotating power unit."
+  },
+  {
+    "index": 92,
+    "id": "arachne",
+    "pair": "Elbow yoke ↔ Pin-to-pin linkage",
+    "tag": "elbow 288",
+    "parts": [
+      "Pin-to-pin linkage / details",
+      "Elbow yoke / details"
+    ],
+    "point": [
+      0.276,
+      5.752,
+      -0.198
+    ],
+    "correction": "Routed the service loop outside the elbow pin heads."
+  },
+  {
+    "index": 93,
+    "id": "push",
+    "pair": "Carrier ↔ Pin-to-pin linkage",
+    "tag": "",
+    "parts": [
+      "Pin-to-pin linkage / details",
+      "Carrier / details"
+    ],
+    "point": [
+      -0.222,
+      0.179,
+      -0.717
+    ],
+    "correction": "Moved the push-around mast saddle clear of the carrier edge."
+  },
+  {
+    "index": 94,
+    "id": "push",
+    "pair": "Pin-to-pin linkage ↔ Pin-to-pin linkage",
+    "tag": "leg 9",
+    "parts": [
+      "Pin-to-pin linkage / details",
+      "Pin-to-pin linkage / details"
+    ],
+    "point": [
+      -0.395,
+      0.239,
+      -0.775
+    ],
+    "correction": "Separated the sliding members, cylinder and pressure hose on each stabiliser."
+  },
+  {
+    "index": 95,
+    "id": "push",
+    "pair": "Outrigger saddle ↔ Pin-to-pin linkage",
+    "tag": "leg 9",
+    "parts": [
+      "Pin-to-pin linkage / details",
+      "Outrigger saddle / details"
+    ],
+    "point": [
+      -0.283,
+      0.173,
+      -0.643
+    ],
+    "correction": "Moved the arm end clear of the saddle and raised the piston mount."
+  },
+  {
+    "index": 96,
+    "id": "push",
+    "pair": "Levelling jack ↔ Vertical ram",
+    "tag": "leg 48",
+    "parts": [
+      "Levelling jack / details",
+      "Vertical ram / details"
+    ],
+    "point": [
+      -0.61,
+      0.115,
+      -1.066
+    ],
+    "correction": "Terminated the exposed piston between the foot and lower gland."
+  },
+  {
+    "index": 97,
+    "id": "tow",
+    "pair": "Pin-to-pin linkage ↔ Pin-to-pin linkage",
+    "tag": "leg 48",
+    "parts": [
+      "Pin-to-pin linkage / details",
+      "Pin-to-pin linkage / details"
+    ],
+    "point": [
+      -0.781,
+      0.537,
+      -2.004
+    ],
+    "correction": "Separated the sliding members, cylinder and pressure hose on each stabiliser."
+  },
+  {
+    "index": 98,
+    "id": "tow",
+    "pair": "Levelling jack ↔ Vertical ram",
+    "tag": "leg 144",
+    "parts": [
+      "Vertical ram / details",
+      "Levelling jack / details"
+    ],
+    "point": [
+      -1.373,
+      0.59,
+      -2.249
+    ],
+    "correction": "Terminated the exposed piston between the foot and lower gland."
+  },
+  {
+    "index": 99,
+    "id": "tow",
+    "pair": "Pin-to-pin linkage ↔ Slew bearing",
+    "tag": "lift 144",
+    "parts": [
+      "Pin-to-pin linkage / details",
+      "Slew bearing / details"
+    ],
+    "point": [
+      0.29,
+      1.409,
+      0.833
+    ],
+    "correction": "Moved the service loop outboard of the slew housing."
+  }
+]
