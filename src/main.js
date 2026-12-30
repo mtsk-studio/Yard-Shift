@@ -123,7 +123,7 @@ modal.addEventListener(
   },
   true,
 )
-function show(title, html, wide = false, sub = 'Yardshift') {
+function show(title, html, wide = false, sub = 'Yard Shift') {
   pressedInDialog = false
   clearKeys()
   fx.set(false, s, keys)

@@ -1,4 +1,11 @@
-YARDSHIFT — asset and software notices
+YARD SHIFT — asset and software notices
+
+Yard Shift by MTSK Studio — https://github.com/mtsk-studio/Yard-Shift
+Original Yard Shift code, models, components and assets are available
+for noncommercial use with credit under the accompanying LICENSE.
+
+The following materials have separate terms. The permission quoted below
+applies only to the original TITAN T30 GLB from the 3D Models repository.
 
 TITAN T30 forklift GLB by MTSK Studio, used with permission.
 https://github.com/mtsk-studio/3D-Models#usage
@@ -6,8 +13,6 @@ Source GLB SHA256 9324843756b8e3e3c10362994384eb2019789513f09448b424d262e6dd8c0a
 These models were created with AI. You can use, modify, share, or sell them for any purpose, including commercial projects. No payment, credit, or permission is required.
 
 If you use a model in your project, we’d appreciate a shout-out to **MTSK Studio** or a link to the [gallery](https://mtsk-studio.github.io/3D-Models/) so others can find and use these models too.
-
-All other vehicles, rigs, warehouse, site, signage, ground textures, safety worker and cargo were generated locally for Yardshift. Preview images are renders of the included models. All sounds are synthesized at runtime.
 
 ----- three ----- The MIT License
 
@@ -30,7 +35,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
- 
+
 ----- lucide ----- ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors
@@ -74,7 +79,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
- 
+
 ----- @fontsource/barlow-condensed ----- Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -95,7 +100,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded, 
+fonts, including any derivative works, can be bundled, embedded,
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The
@@ -168,7 +173,7 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
- 
+
 ----- @fontsource/ibm-plex-mono ----- Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -189,7 +194,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded, 
+fonts, including any derivative works, can be bundled, embedded,
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The
@@ -262,7 +267,7 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
- 
+
 ----- @fontsource-variable/inter-tight ----- Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -283,7 +288,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded, 
+fonts, including any derivative works, can be bundled, embedded,
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The
@@ -356,4 +361,3 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
- 

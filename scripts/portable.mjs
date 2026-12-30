@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 const root = 'dist/'
 const text = (f) => readFileSync(f, 'utf8')
@@ -14,7 +14,8 @@ const fleet = {}
 for (const file of readdirSync(root + 'fleet')) fleet[file.slice(0, -5)] = data('fleet/' + file, 'image/webp')
 if (Object.keys(fleet).length !== 48) throw Error('Missing fleet preview')
 const titan = data('lifts/titan.glb', 'model/gltf-binary')
-const license = text('public/NOTICES.txt').replaceAll('--', '- -')
+copyFileSync('LICENSE', root + 'LICENSE')
+const license = (text('LICENSE') + '\n' + text(root + 'NOTICES.txt')).replaceAll('--', '- -')
 html = html
   .replace(js[0], '')
   .replace(css[0], () => '<style>' + sheet + '</style>')
@@ -32,7 +33,7 @@ html = html
       '\n-->\n</body>',
   )
 mkdirSync('portable', { recursive: true })
-writeFileSync('portable/Yardshift.html', html)
+writeFileSync('portable/Yard Shift.html', html)
 console.log(
   'Portable build',
   Buffer.byteLength(html),

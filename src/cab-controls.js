@@ -220,7 +220,7 @@ export function operatorStation(g, m, p, eye, w, h, d, panoramic) {
         ? 'LINE × ' + profile.falls + '      ' + (s.tension || 0).toFixed(1) + ' kN'
         : s.loaded
           ? Math.round((s.mass || 0) * ratio) + ' KG'
-          : 'YARDSHIFT',
+          : 'YARD SHIFT',
       14,
       139,
     )

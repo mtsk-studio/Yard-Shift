@@ -1,7 +1,7 @@
 import { accessPose } from './access.js'
 import { mixer } from './mixer-rig.js'
 import { finishRig } from './finish.js'
-// Yardshift • synthetic machine families for control practice.
+// Yard Shift • synthetic machine families for control practice.
 // SI units, +Y up, -Z forward. All dimensions, loads and speeds are fictional scenarios.
 import * as THREE from 'three'
 import { buildCrane, buildTruck } from './heavy-rigs.js'
