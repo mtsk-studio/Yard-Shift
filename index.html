@@ -2,13 +2,26 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#121619" />
     <title>Yard Shift</title>
-    <link rel="icon" href="data:," />
+    <meta
+      name="description"
+      content="Operate 48 machines across 232 interactive drills. Practise pallet handling, crane lifts, excavation and work at height in your browser."
+    />
+    <meta property="og:title" content="Yard Shift" />
+    <meta
+      property="og:description"
+      content="48 machines. 232 drills. One browser-based machinery simulator."
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/mtsk-studio/Yard-Shift/main/docs/previews/warehouse.webp"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-5 -9 54 54'%3E%3Crect x='-5' y='-9' width='54' height='54' rx='11' fill='%2311161c'/%3E%3Cpath fill='%23ffbd26' d='M0 2h10l7 11-5 8zm15 0h10l-5 8zM31 2h12L23 34H11z'/%3E%3C/svg%3E"
+    />
   </head>
   <body>
     <canvas id="scene" aria-label="3D machinery practice yard"></canvas>
@@ -30,13 +43,15 @@
           <b>Load lab</b><span id="reserve">—</span>
         </button>
         <button id="weather" title="Daylight, dusk or rain (4)" aria-label="Change conditions"></button>
-        <button id="sound" title="Sound (V)"></button>
-        <button id="settings" title="Settings"><b data-i="Settings"></b></button>
-        <button id="fullscreen" title="Full screen"><b data-i="Maximize"></b></button>
-        <button id="pause" title="Pause (Esc)"><b data-i="Pause"></b></button>
+        <button id="sound" aria-label="Machine sounds" title="Sound (V)"></button>
+        <button id="settings" aria-label="Settings" title="Settings"><b data-i="Settings"></b></button>
+        <button id="fullscreen" aria-label="Full screen" title="Full screen">
+          <b data-i="Maximize"></b>
+        </button>
+        <button id="pause" aria-label="Pause" title="Pause (Esc)"><b data-i="Pause"></b></button>
       </div>
     </header>
-    <div id="hud">
+    <main id="hud" aria-label="Yard Shift simulator">
       <button class="panel" id="drill" title="Choose practice drill">
         <div class="eyebrow"><b data-i="Flag"></b><span id="index"></span><span id="stage"></span></div>
         <strong id="title"></strong>
@@ -44,7 +59,7 @@
         <div id="hint"></div>
         <div id="segments"></div>
       </button>
-      <button id="map" class="panel" title="Expand map">
+      <button id="map" aria-expanded="false" aria-label="Site map" class="panel" title="Expand map">
         <canvas width="440" height="358"></canvas><small>N</small><b data-i="Expand"></b>
       </button>
       <div id="marker">
@@ -56,7 +71,7 @@
         <div id="telemetry" class="panel" hidden></div>
         <button id="gauges" class="panel"></button>
         <div class="cameras">
-          <button id="camera" class="panel" title="Cycle camera (C)">
+          <button id="camera" aria-label="Cycle camera" class="panel" title="Cycle camera (C)">
             <b data-i="Video"></b><span></span><small>C</small>
           </button>
           <button
@@ -67,7 +82,9 @@
           >
             <b data-i="ScanSearch"></b>
           </button>
-          <button id="reset" class="panel" title="Restart drill"><b data-i="RotateCcw"></b></button>
+          <button id="reset" aria-label="Restart drill" class="panel" title="Restart drill">
+            <b data-i="RotateCcw"></b>
+          </button>
         </div>
       </div>
       <div id="touch"></div>
@@ -75,9 +92,9 @@
         <div id="keys"></div>
         <button id="help"><b data-i="Gamepad2"></b>Controls<small>H</small></button>
       </footer>
-    </div>
-    <dialog id="modal"></dialog>
-    <div id="loading">
+    </main>
+    <dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+    <div id="loading" role="status">
       <div class="brand">YARD <span>SHIFT</span></div>
       <div class="line"></div>
       <span>Preparing the yard</span>

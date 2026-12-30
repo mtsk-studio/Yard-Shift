@@ -39,6 +39,7 @@ import {
   Sunset,
   CloudRain,
   ScanSearch,
+  Search,
   Grid2x2,
 } from 'lucide'
 const icons = {
@@ -78,6 +79,7 @@ const icons = {
   Sunset,
   CloudRain,
   ScanSearch,
+  Search,
   Grid2x2,
 }
 export const $ = (sel) => document.querySelector(sel),
@@ -167,7 +169,9 @@ export function showWeather(s) {
 }
 export function setup(s, opt) {
   document.body.classList.toggle('touch', isTouch(opt))
-  $('#machine i').innerHTML = icon(s.m.heel ? 'Forklift' : s.m.pivot ? 'Construction' : 'Truck')
+  $('#machine i').innerHTML = icon(
+    s.m.heel ? 'Forklift' : s.m.pivot ? 'Construction' : s.m.access ? 'ArrowUpFromLine' : 'Truck',
+  )
   $('#machine span').textContent = s.m.name
   $('#location span').textContent = s.zone
   $('#location b').innerHTML = icon(s.m.heel ? 'Warehouse' : 'HardHat')
@@ -176,6 +180,9 @@ export function setup(s, opt) {
   $('#segments').innerHTML = '<i></i>'.repeat(s.steps.length)
   $('#map').hidden = !opt.map
   $('#map').classList.remove('big')
+  $('#map').setAttribute('aria-expanded', 'false')
+  $('#map').title = 'Expand map'
+  $('#sound').setAttribute('aria-pressed', String(opt.sound))
   showWeather(s)
   $('#sound').innerHTML = icon(opt.sound ? 'Volume2' : 'VolumeX')
   const full = controls(s.m)
@@ -279,6 +286,7 @@ export function hud(view, now, force = false) {
         : hint(s, isTouch(opt))
     $$('#segments i').forEach((el, i) => el.classList.toggle('lit', i <= s.phase))
     $('#camera span').textContent = view.name
+    $('#camera').setAttribute('aria-label', 'Cycle camera · ' + view.name)
     $('#detail').classList.toggle('on', view.mode >= 4)
     $('#notice').textContent = status(s) || (s.worker ? 'Worker crossing · Stop and wait' : '')
     const active = (key, state) =>

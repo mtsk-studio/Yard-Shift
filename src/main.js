@@ -80,7 +80,7 @@ function failure(e) {
   busy = true
   load.hidden = false
   load.innerHTML =
-    '<div class="brand">YARD<span>SHIFT</span></div><span>Could not start the 3D yard. Check WebGL 2 and hardware acceleration.</span><span id="cause"></span><button class="solid">Retry</button>'
+    '<div class="brand">YARD <span>SHIFT</span></div><span>Could not start the 3D yard. Check WebGL 2 and hardware acceleration.</span><span id="cause"></span><button class="solid">Retry</button>'
   $('#cause').textContent = e.message
   $('#loading button').onclick = () => location.reload()
 }
@@ -128,20 +128,88 @@ function show(title, html, wide = false, sub = 'Yard Shift') {
   clearKeys()
   fx.set(false, s, keys)
   modal.className = wide ? 'wide' : ''
-  modal.innerHTML = `<div class="spread"><div><div class="eyebrow">${sub}</div><h2>${title}</h2></div><button class="close" title="Close" aria-label="Close">${icon('X')}</button></div>${html}`
+  modal.innerHTML = `<div class="spread"><div><div class="eyebrow">${sub}</div><h2 id="dialogTitle">${title}</h2></div><button class="close" title="Close" aria-label="Close">${icon('X')}</button></div>${html}`
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
   $('.close').onclick = () => (s.done ? menu() : close())
 }
 function fleet(tab = cats.findIndex((v) => v.includes(s.m))) {
+  const icons = ['Forklift', 'Construction', 'Truck', 'ArrowUpFromLine']
+  const categories = labels
+    .map(
+      (name, i) => `<button data-tab="${i}">${icon(icons[i])}${name}<span>${cats[i].length}</span></button>`,
+    )
+    .join('')
   show(
     'Choose machine',
-    `<div class="tabs">${labels.map((label, i) => `<button class="${tab === i ? 'active' : ''}" data-tab="${i}">${icon(['Forklift', 'Construction', 'Truck', 'ArrowUpFromLine'][i])}${label} · ${cats[i].length}</button>`).join('')}</div><div class="fleet">${cats[tab].map((m) => `<button class="vehicle ${m === s.m ? 'active' : ''}" data-unit="${m.id}">${m === s.m ? '<span class="tick">' + icon('Check') + '</span>' : ''}<img alt="" src="${image(m.id)}"><strong>${m.name}</strong><span class="sub">${m.desc}</span></button>`).join('')}</div><p>Choose a machine to see its drills. Your current run stays paused until you start a new drill.</p>`,
+    `<div class="libraryTools">
+      <div class="tabs" role="group" aria-label="Machine categories">${categories}</div>
+      <label class="finder">${icon('Search')}
+        <input type="search" id="findMachine" placeholder="Search all machines" aria-label="Search all machines" autocomplete="off" spellcheck="false" />
+      </label>
+    </div>
+    <div id="matches" role="status" hidden></div>
+    <div class="fleet"></div>`,
     true,
     'Equipment library  /  ' + all.length + ' machines',
   )
-  for (const b of $$('[data-tab]')) b.onclick = () => fleet(+b.dataset.tab)
-  for (const b of $$('[data-unit]')) b.onclick = () => choose(all.find((m) => m.id === b.dataset.unit))
+  const input = $('#findMachine')
+  const normal = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '')
+  const aliases = {
+    skyhook: 'helicopter aerial crane',
+    harbour: 'floating crane vessel',
+    mixer: 'concrete cement mixer',
+    tandem: 'tandem lift',
+  }
+  const render = () => {
+    const terms = input.value.trim().split(/\s+/).map(normal).filter(Boolean)
+    const rows = terms.length
+      ? all.filter((m) => {
+          const group = cats.findIndex((group) => group.includes(m))
+          const haystack = normal(
+            [m.name, m.desc, labels[group], m.kind, aliases[m.id], m.heel ? 'forklift flt' : ''].join(' '),
+          )
+          return terms.every((term) => haystack.includes(term))
+        })
+      : cats[tab]
+    for (const b of $$('[data-tab]')) {
+      const selected = !terms.length && Number(b.dataset.tab) === tab
+      b.classList.toggle('active', selected)
+      b.setAttribute('aria-pressed', String(selected))
+    }
+    const matches = $('#matches')
+    matches.hidden = !terms.length
+    matches.textContent = rows.length
+      ? rows.length + (rows.length === 1 ? ' match' : ' matches') + ' across all categories'
+      : 'No matching machines. Try a model name or equipment type.'
+    const grid = $('.fleet')
+    grid.innerHTML = rows
+      .map(
+        (m) =>
+          `<button class="vehicle ${m === s.m ? 'active' : ''}" data-unit="${m.id}" ${m === s.m ? 'aria-current="true"' : ''}>
+        ${m === s.m ? '<span class="tick">' + icon('Check') + '</span>' : ''}
+        <img alt="" src="${image(m.id)}" /><strong>${m.name}</strong><span class="sub">${m.desc}</span>
+      </button>`,
+      )
+      .join('')
+    grid.scrollTop = 0
+    modal.scrollTop = 0
+    for (const b of $$('[data-unit]')) b.onclick = () => choose(all.find((m) => m.id === b.dataset.unit))
+  }
+  for (const b of $$('[data-tab]'))
+    b.onclick = () => {
+      tab = Number(b.dataset.tab)
+      input.value = ''
+      render()
+    }
+  input.oninput = render
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.isComposing && $$('[data-unit]').length === 1) {
+      e.preventDefault()
+      choose(all.find((m) => m.id === $('[data-unit]').dataset.unit))
+    }
+  }
+  render()
 }
 function choose(m) {
   const places =
@@ -277,7 +345,7 @@ function changeWeather() {
 function settings() {
   show(
     'Settings',
-    `<div class="guide">Conditions<select id="conditions">${['day', 'dusk', 'rain'].map((v, i) => '<option value="' + v + '" ' + (s.weather === v ? 'selected' : '') + '>' + ['Daylight', 'Dusk', 'Rain'][i] + '</option>').join('')}</select></div><div class="guide">Graphics<select id="quality">${['Auto', 'High', 'Low'].map((l) => `<option ${opt.quality === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>${Object.entries(
+    `<div class="guide">Conditions<select aria-label="Conditions" id="conditions">${['day', 'dusk', 'rain'].map((v, i) => '<option value="' + v + '" ' + (s.weather === v ? 'selected' : '') + '>' + ['Daylight', 'Dusk', 'Rain'][i] + '</option>').join('')}</select></div><div class="guide">Graphics<select aria-label="Graphics" id="quality">${['Auto', 'High', 'Low'].map((l) => `<option ${opt.quality === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>${Object.entries(
       {
         sound: 'Machine sounds',
         map: 'Site map',
@@ -362,6 +430,7 @@ function sound() {
   opt.sound = !opt.sound
   enableAudio()
   persist()
+  $('#sound').setAttribute('aria-pressed', String(opt.sound))
   $('#sound').innerHTML = icon(opt.sound ? 'Volume2' : 'VolumeX')
   dirty = true
 }
@@ -387,7 +456,9 @@ for (const [id, fn] of Object.entries({
   },
   fullscreen: full,
   map: () => {
-    $('#map').classList.toggle('big')
+    const open = $('#map').classList.toggle('big')
+    $('#map').setAttribute('aria-expanded', String(open))
+    $('#map').title = open ? 'Collapse map' : 'Expand map'
     dirty = true
   },
 }))

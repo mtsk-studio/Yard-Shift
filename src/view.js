@@ -532,6 +532,15 @@ export class View {
       }
       if (m.heel && this.active && !this.orbit && !portrait)
         distance *= 1 + Math.max(0, this.pitch - 0.31) * 0.45
+      if (portrait && this.mobile && this.mode === 0) {
+        // Reserve space above the touch controls on short phones and portrait tablets.
+        const clearance = Math.max(
+          clamp((720 - innerHeight) / 140, 0, 1),
+          clamp((c.aspect - 0.54) / 0.2, 0, 1),
+        )
+        distance *= 1 + 0.17 * clearance
+        look.y -= distance * 0.024 * clearance
+      }
       if (compact) {
         distance *= 1.13
         look.y -= distance * (air ? 0.009 : ship ? 0.019 : 0.044)
