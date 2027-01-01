@@ -174,8 +174,8 @@ export function operatorStation(g, m, p, eye, w, h, d, panoramic) {
   const c = canvas.getContext('2d'),
     tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
-  tex.minFilter = T.LinearFilter
-  tex.generateMipmaps = false
+  tex.minFilter = T.LinearMipmapLinearFilter
+  tex.generateMipmaps = true
   const screen = new T.Mesh(
     new T.PlaneGeometry(0.266, 0.133),
     new T.MeshBasicMaterial({ map: tex, toneMapped: false }),

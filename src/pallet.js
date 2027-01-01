@@ -1,5 +1,7 @@
 // Pallet frame has +X to the right and -Z through the channels. The render
 // datum is the centre of the bottom, not the centre of mass. Distances in m.
+import { sat } from './contact.js'
+import { beginCrash } from './impact-world.js'
 const { abs, min, max, cos, sin, hypot, sqrt, sign } = Math
 const g = 9.81,
   radius = 0.585,
@@ -13,6 +15,71 @@ function floorDrag(s, dt) {
   s.freeVx *= factor
   s.freeVz *= factor
   s.spin = sign(s.spin) * max(0, abs(s.spin) - (drag * 0.41) / spinI)
+}
+// A centred approach can enter the fork pockets. The rear weight, flanks,
+// and the steel edges outside those pockets must still displace the load.
+function separate(s, top, hit, blocked) {
+  const p = s.source,
+    f = s.fork
+  if (abs(p.x - s.x) + abs(p.z - s.z) > s.depth * 1.5 + 4) return
+  const face = { x: p.x, z: p.z, w: 1.2, d: 1.17, yaw: p.yaw }
+  const a = s.yaw - s.crabAngle,
+    ca = cos(a),
+    sa = sin(a)
+  function push(h, tool) {
+    if (!h || h.depth < 0.0001) return
+    const { nx, nz, depth } = h
+    const gap = depth + 0.00004
+    const target = { x: p.x - nx * gap, z: p.z - nz * gap }
+    const old = s.contact
+    const pinned = blocked(s, target, 1.2, 1.17, p.yaw, p.y, 1.044)
+    s.contact = old
+    const vx = -sa * s.speed + ca * s.lateralSpeed,
+      vz = -ca * s.speed - sa * s.lateralSpeed
+    const closing = max(0, (s.freeVx - vx) * nx + (s.freeVz - vz) * nz)
+    const M = s.profile.kg,
+      effective = pinned ? M : 1 / (1 / M + 1 / s.mass)
+    if (closing > 0.28) hit(s, closing, effective, 'Pallet impact')
+    if (closing > 2.6 && 0.5 * effective * closing ** 2 > 2750) {
+      beginCrash(s, {
+        speed: closing,
+        broken: true,
+        reason: 'A heavy impact displaced the pallet and the cartons came loose.',
+      })
+      return
+    }
+    const force = closing * effective
+    s.speed -= (force * (sa * nx + ca * nz)) / M
+    s.lateralSpeed += (force * (ca * nx - sa * nz)) / M
+    if (pinned) {
+      s.x += nx * gap
+      s.z += nz * gap
+      if (tool) s.reachV = s.shiftV = 0
+      s.updateFork()
+    } else {
+      face.x = p.x = target.x
+      face.z = p.z = target.z
+      s.freeVx -= (nx * force) / s.mass
+      s.freeVz -= (nz * force) / s.mass
+    }
+  }
+  if (p.y < 1.04) push(sat(s, s.m.width, s.m.length, face, s.yaw), false)
+  if (s.crash || top <= -0.01 || top >= 1.086) return
+  const c = cos(f.yaw),
+    q = sin(f.yaw)
+  for (const side of [-1, 1]) {
+    const off = side * s.forkSpacing * 0.5
+    const tine = { x: f.x + c * off + 0.026 * q, z: f.z - q * off + 0.026 * c }
+    if (top > 0.166) push(sat(tine, 0.108, 1.14, face, f.yaw), true)
+    else {
+      for (const x of [-0.516, 0, 0.516]) {
+        const wood = { x: p.x + cos(p.yaw) * x, z: p.z - sin(p.yaw) * x, w: 0.132, d: 1.17, yaw: p.yaw }
+        push(sat(tine, 0.108, 1.14, wood, f.yaw), true)
+        if (s.crash) return
+      }
+    }
+    if (s.crash) return
+  }
 }
 export function palletContact(s, dt, patch, top, hit, blocked) {
   const a = s.fork.yaw,
@@ -45,6 +112,16 @@ export function palletContact(s, dt, patch, top, hit, blocked) {
     const J = effective * max(0, closing)
     if (!s.pushing) {
       hit(s, closing, effective, 'Pallet impact')
+      // A tine hitting cardboard concentrates its force on a much smaller
+      // patch than the backrest. Straps fail on sufficiently energetic hits.
+      if (!seat && top > 0.18 && 0.5 * effective * closing ** 2 > (count === 1 ? 1360 : 2120)) {
+        beginCrash(s, {
+          speed: closing,
+          broken: true,
+          reason: 'The forks struck the cartons above the skid and broke the restraints.',
+        })
+        return null
+      }
       // Angular momentum about the far skid. Transfer only the part
       // supported by floor friction. Compare against the potential-energy
       // barrier of the mass centre before allowing the load to overturn.
@@ -70,12 +147,29 @@ export function palletContact(s, dt, patch, top, hit, blocked) {
   s.pushing = !!pushing
   if (trip) return trip
   const next = { x: p.x + dt * s.freeVx, z: p.z + dt * s.freeVz, yaw: p.yaw + dt * s.spin }
-  if (hypot(s.freeVx, s.freeVz) + abs(s.spin) > 1e-6) {
+  if (hypot(s.freeVx, s.freeVz) + abs(s.spin) > 1e-6 || (s.traffic?.speed && abs(s.traffic.z - p.z) < 1.5)) {
     const old = s.contact
     if (blocked(s, next, 1.2, 1.18, next.yaw, p.y, 1.044)) {
       const { nx, nz, object } = s.contact
-      const normal = min(0, nx * s.freeVx + nz * s.freeVz)
+      const normal = min(0, nx * (s.freeVx - (object.vx || 0)) + nz * s.freeVz)
       hit(s, -normal, s.mass, 'Pallet · ' + (object.tag || 'obstruction'))
+      if (object.crossing && normal < -0.36) {
+        beginCrash(s, {
+          crossing: true,
+          broken: normal < -1.95,
+          speed: -normal,
+          reason: 'The crossing truck struck a pallet in its path.',
+        })
+        return null
+      }
+      if (normal < -2.55) {
+        beginCrash(s, {
+          speed: -normal,
+          broken: true,
+          reason: 'The moving pallet struck an obstruction and shed its load.',
+        })
+        return null
+      }
       s.freeVx -= nx * normal
       s.freeVz -= nz * normal
       s.spin = 0
@@ -88,6 +182,7 @@ export function palletContact(s, dt, patch, top, hit, blocked) {
     } else Object.assign(p, next)
     s.contact = old
   }
+  separate(s, top, hit, blocked)
   floorDrag(s, dt)
   return null
 }

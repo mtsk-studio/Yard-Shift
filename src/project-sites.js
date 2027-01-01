@@ -1,3 +1,4 @@
+import { padStation, rigAngle } from './blade-grip.js'
 import { slingSet, liftEyes, windFlags } from './crane-rigging.js'
 import * as T from 'three'
 import { group, kit, ink, steel, black, chrome, light, orange, sides } from './kit.js'
@@ -604,7 +605,7 @@ export function projectSite(s) {
   const slings = wind ? null : slingSet(k, yoke),
     jaws = [],
     bridles = []
-  const spread = wind ? 5.95 : 2.53
+  const spread = wind ? padStation : 2.53
   if (wind) {
     // Twin box girders, pinned crossheads, hydraulic lines and guards.
     for (const side of sides) {
@@ -736,19 +737,19 @@ export function projectSite(s) {
       slings?.(s)
       indicate()
       set(part, p.load)
-      part.rotation.y = p.yaw
+      part.rotation.set(0, p.yaw, p.list || 0, 'YXZ')
       rotation.rotation.x = p.roll
       part.visible = wind || (s.phase !== 7 && !s.done)
       waiting.forEach((g, i) => (g.visible = i >= p.index))
       set(yoke, s.hook)
-      yoke.rotation.y = p.yaw
+      const angle = (yoke.rotation.y = rigAngle(s))
       if (wind && p.seat > 0) {
         yoke.position.x -= 1.15 * p.seat * p.seat * (3 - 2 * p.seat)
         if (p.secured) yoke.position.y = max(yoke.position.y, s.goal.y + p.rigHeight)
       }
       for (const [f, a, b] of bridles) {
-        const dx = a * spread * cos(p.yaw) + b * 0.83 * sin(p.yaw),
-          dz = b * 0.83 * cos(p.yaw) - a * spread * sin(p.yaw)
+        const dx = a * spread * cos(angle) + b * 0.83 * sin(angle),
+          dz = b * 0.83 * cos(angle) - a * spread * sin(angle)
         f(
           [s.hook.x + a * 0.1, s.hook.y - 0.64, s.hook.z],
           [yoke.position.x + dx, yoke.position.y - 2.91, yoke.position.z + dz],
@@ -756,13 +757,20 @@ export function projectSite(s) {
       }
       for (const [jaw, pad, piston, a, side] of jaws) {
         jaw.rotation.x = -side * 0.54 * (1 - p.clamp)
-        const t = (p.offset + a * spread) / p.length
+        const fit = s.phase === 1 ? p.fit : p.grip
+        const contact = fit && !p.failed ? min(1, (a < 0 ? fit.left : fit.right) * 3) * (1 - p.seat) : 0
+        const transverse = contact ? fit.across - a * spread * sin(fit.angle) : 0
+        const t = min(1, max(0, (p.offset + a * spread + (contact ? fit.along : 0)) / p.length))
         const halfChord = 0.06 + 2.22 * (1 - t) ** 0.62
         const theta = 0.25 * (1 - t) - 0.074 + p.roll
         const face = halfChord * (0.066 + 0.16 * side) + 1.52 * t * t * t
         pad.rotation.x = theta * p.clamp
         pad.position.y = -3.37 - p.clamp * ((face + 0.1 * side) * sin(theta) - 0.74 * t * t * cos(p.roll))
         pad.position.z = -side * (0.67 * (1 - p.clamp) + (2 - (side * face + 0.113) * cos(theta)) * p.clamp)
+        if (contact) {
+          pad.position.z -= transverse * p.clamp * contact
+          pad.position.y -= fit.up * p.clamp * contact
+        }
         piston([0, -3.37, 0], [0, pad.position.y, pad.position.z])
       }
       marker.visible = !s.event && s.helper && s.phase >= 2 && s.phase <= 4 && p.seat < 0.95

@@ -1,5 +1,6 @@
 // Simplified rigid footprints and incident dynamics, in metres and seconds.
 // Energy is a feedback metric, never a structural damage limit.
+import { rigAngle } from './blade-grip.js'
 import { impact } from './impacts.js'
 const { abs, min, max, sin, cos, hypot, sqrt, PI } = Math
 const clamp = (n, a, b) => min(b, max(a, n))
@@ -95,7 +96,9 @@ export function startDamage(s, title, drop) {
   const energy = 0.5 * (arm ? 118000 : s.loaded ? s.mass - p.rigMass : p.rigMass) * speed * speed
   const broken = arm && energy > 120000
   const release = drop || (s.loaded && (broken || energy > 84000))
+  if (release) p.rigYaw = rigAngle(s)
   const d = (p.failed = {
+    released: release,
     drop: release,
     vx: s.vx,
     vz: s.vz,
@@ -230,15 +233,19 @@ export function damageStep(s, dt) {
     }
   }
   if (d.drop) {
+    if (p.list) p.list *= Math.exp(-dt * 4)
     d.vy -= 9.81 * dt
     q.x += d.vx * dt
     q.z += d.vz * dt
     q.y += d.vy * dt
     p.yaw += d.twist * dt
     const deck = !p.wind && q.y - d.vy * dt >= 72.4 && q.x > 6.65 && q.x < 31.4 && q.z < 0.35 && q.z > -24.4
-    const ground = p.wind ? max(1.62, 2.5 * abs(cos(p.roll))) : deck ? 72.45 : 0.45
+    const saddles =
+      p.wind && hypot(q.x - s.source.x, q.z - s.source.z) < 0.5 && abs(p.yaw - p.startYaw) < 0.022
+    const ground = saddles ? s.source.y : p.wind ? max(1.62, 2.5 * abs(cos(p.roll))) : deck ? 72.45 : 0.45
     if (q.y <= ground) {
       q.y = ground
+      p.list = 0
       const speed = abs(d.vy)
       const energy = 0.5 * (s.mass - p.rigMass) * speed ** 2
       if (energy > d.energy) d.energy = energy

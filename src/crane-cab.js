@@ -122,8 +122,8 @@ function display(g, wind) {
   const ctx = canvas.getContext('2d')
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
-  map.minFilter = T.LinearFilter
-  map.generateMipmaps = false
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.generateMipmaps = true
   surface.map = map
   surface.color.setHex(0xffffff)
   let last = '',

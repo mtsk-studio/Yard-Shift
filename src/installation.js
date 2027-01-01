@@ -3,6 +3,7 @@
 import { climb, connection, projectWind } from './crane-stations.js'
 export { projectWind }
 import { startDamage, damageStep, roofContact } from './crane-contact.js'
+import { padFit, supportHeight, gripStep, carriedBlade } from './blade-grip.js'
 import { impact } from './impacts.js'
 const { abs, cos, sin, hypot, min, max, PI, atan2, exp } = Math
 export const degree = PI / 180
@@ -76,7 +77,10 @@ function nextPiece(s) {
   // stand-off point so a vertical approach cannot cut through the hub.
   p.dock = { ...s.goal, x: s.goal.x + (p.wind ? 1.15 : 0) }
   p.load = { ...s.source }
-  p.yaw = p.startYaw
+  p.yaw = p.rigYaw = p.startYaw
+  p.grip = null
+  p.guided = p.releaseArmed = false
+  p.pendingGrip = p.list = p.ropeSlack = 0
   p.roll = p.startRoll
   p.lock = p.clamp = p.seat = p.slack = 0
   p.secured = false
@@ -217,8 +221,16 @@ export function initInstallation(s, settings) {
   updateAim(s)
 }
 function updateAim(s) {
-  const p = s.project,
-    aim = s.phase <= 1 ? s.source : p.dock
+  const p = s.project
+  let aim = s.phase <= 1 ? s.source : p.dock
+  if (p.grip && (s.phase === 2 || s.phase === 3)) {
+    const g = p.grip
+    aim = {
+      x: aim.x + g.along * cos(p.yaw) + g.across * sin(p.yaw),
+      z: aim.z + g.across * cos(p.yaw) - g.along * sin(p.yaw),
+      y: aim.y + g.up + 0.45 * g.slip,
+    }
+  }
   p.aim = { ...aim, y: aim.y + p.rigHeight - (s.phase === 5 ? 0.63 : 0) + (s.phase === 7 ? 4 : 0) }
   p.yGap = p.aim.y - s.hook.y
   p.deltaR = range(aim) - range(s.head)
@@ -251,7 +263,19 @@ function updateAim(s) {
     abs(p.rollRate) < 0.012
   p.vertical = p.wind ? abs(p.dy) <= 0.21 : p.dy >= -0.025 && p.dy <= 0.24
   p.ready = s.phase === 3 && p.inGuide && p.vertical && p.still
-  p.onPick = s.phase === 1 && p.hookError < (p.wind ? 0.27 : 0.21) && abs(p.yGap) < 0.115 && p.still
+  if (s.phase === 1 && p.wind) p.fit = padFit(s)
+  p.onPick =
+    s.phase === 1 &&
+    p.still &&
+    (p.wind
+      ? !p.opening &&
+        !p.held &&
+        !p.clamp &&
+        p.hookError < 0.35 &&
+        abs(p.yGap) < 0.16 &&
+        abs(p.fit.angle) < 0.045 &&
+        min(p.fit.left, p.fit.right) > 0.69
+      : p.hookError < 0.21 && abs(p.yGap) < 0.115)
 }
 export function projectDemand(s) {
   const p = s.project
@@ -269,7 +293,7 @@ export function projectDemand(s) {
   s.peakUsage = s.peakLoad = max(s.peakLoad, s.usage)
   s.peakSwing = max(s.peakSwing, s.swing)
   s.payload = mass
-  s.tension = (effective * 9.81) / 1000 / s.profile.falls
+  s.tension = p.ropeSlack > 0.004 ? 0 : (effective * 9.81) / 1000 / s.profile.falls
   s.peakForce = max(s.peakForce, s.tension)
 }
 function failure(s, title, reason, drop = false) {
@@ -359,7 +383,7 @@ function rigContact(s) {
 }
 // Variable-length suspended pendulum. The rope constraint projects velocity
 // relative to the moving head. The aerodynamic load varies with blade attitude.
-function swing(s, dt, old, oldLength, bottom) {
+function swing(s, dt, old, payout, bottom) {
   const p = s.project,
     h = s.head,
     q = s.hook,
@@ -376,14 +400,24 @@ function swing(s, dt, old, oldLength, bottom) {
   // a constant-speed trolley due to artificial world-space friction.
   const natural = Math.sqrt(9.81 / max(3.6, s.rope))
   const damp = natural * (p.brake ? 1.65 : s.helper ? 1.01 : 0.29)
-  const nearWork = p.hookError < 1.6 && (s.phase === 1 || s.phase === 3)
-  const tag = nearWork && (p.brake || s.helper || p.held) && (!s.loaded || abs(p.yGap) < 11)
+  const nearWork =
+    (s.phase === 1 && (p.hookError < 1.6 || hypot(s.source.x - h.x, s.source.z - h.z) < 0.5)) ||
+    (s.phase === 3 && p.hookError < 1.6)
+  const tag = nearWork && (p.brake || s.helper || p.guided) && (!s.loaded || abs(p.yGap) < 11)
   const guide = tag ? 1.52 : 0
+  // As opposed pads start to bear on a supported blade, tangential slip
+  // encounters friction. No force is applied to an empty yoke.
+  const padDrag =
+    p.wind && p.held && p.fit && min(p.fit.left, p.fit.right) > 0.2
+      ? 12 * limit((p.clamp - 0.38) * 3, 0, 1)
+      : 0
   const fx = drag * ux,
     fz = drag * uz
   p.airForce = (hypot(fx, fz) * mass) / 1000
   s.vx += (fx - damp * (s.vx - dx / dt) - guide * (q.x - h.x + 1.38 * s.vx)) * dt
   s.vz += (fz - damp * (s.vz - dz / dt) - guide * (q.z - h.z + 1.38 * s.vz)) * dt
+  s.vx *= exp(-padDrag * dt)
+  s.vz *= exp(-padDrag * dt)
   s.vy -= 9.81 * dt
   const x = q.x + s.vx * dt - h.x,
     z = q.z + s.vz * dt - h.z,
@@ -394,7 +428,7 @@ function swing(s, dt, old, oldLength, bottom) {
     c = z / length
   const excess = max(
     0,
-    (s.vx - dx / dt) * a + (s.vy - (h.y - old.y) / dt) * b + (s.vz - dz / dt) * c - (s.rope - oldLength) / dt,
+    (s.vx - dx / dt) * a + (s.vy - (h.y - old.y) / dt) * b + (s.vz - dz / dt) * c - payout,
   )
   if (length >= s.rope) {
     s.vx -= a * excess
@@ -409,11 +443,16 @@ function swing(s, dt, old, oldLength, bottom) {
     q.y += s.vy * dt
   }
   if (q.y <= bottom) {
+    if (s.vy < -0.45) impact(s, 'metal', -s.vy, mass)
     q.y = bottom
     s.vy = max(0, s.vy)
-    s.vx *= exp(-dt * 14)
-    s.vz *= exp(-dt * 14)
+    // The spreader hangs above its flexible shackle tails. During a
+    // controlled approach they can slide into line under tag-line tension.
+    const friction = tag ? 2.5 : 14
+    s.vx *= exp(-dt * friction)
+    s.vz *= exp(-dt * friction)
   }
+  p.ropeSlack = max(0, s.rope - hypot(q.x - h.x, q.z - h.z, q.y - h.y))
   s.swing = atan2(hypot(q.x - h.x, q.z - h.z), max(0.01, h.y - q.y)) / degree
 }
 function drive(s, k, dt, axis) {
@@ -434,10 +473,15 @@ function drive(s, k, dt, axis) {
     lift = axis('KeyE', 'KeyQ')
   let radial = reach
   const scale = slow * (s.loaded ? 0.83 : 1)
-  if (locked || p.brake || p.held) {
+  const pinning = p.held && (!p.wind || (p.guided && s.helper))
+  if (locked || p.brake || pinning) {
     radial = slew = 0
   }
-  if ((locked && s.phase !== 5) || p.brake || p.held) lift = 0
+  if ((locked && s.phase !== 5) || p.brake || pinning) lift = 0
+  if (s.helper && p.pendingGrip && !p.brake) {
+    radial = slew = 0
+    lift = limit(p.yGap * 1.5, -0.36, 0.36)
+  }
   if (s.phase === 5) lift = min(0, lift)
   if (s.helper) {
     if (s.phase === 2 || s.phase === 7 || (s.phase === 1 && p.onPick && !k.ShiftLeft)) {
@@ -489,8 +533,12 @@ function drive(s, k, dt, axis) {
   // non-aligned loads encounter actual steelwork on the way down.
   const limitY = (landing ? 72.45 : s.loaded ? 73.58 : 72.85) + p.rigHeight
   const atSource = hypot(s.hook.x - s.source.x, s.hook.z - s.source.z) < 0.38
-  const floor =
-    s.phase === 7 && p.hookError < 1.5
+  const support = p.wind && s.phase === 1 ? supportHeight(s) : null
+  // Approach a higher obstruction from the side at the current height.
+  // Changing the support surface must never reel in metres of line.
+  const stop =
+    support ??
+    (s.phase === 7 && p.hookError < 1.5
       ? s.goal.y + p.rigHeight - 0.73
       : s.phase === 1 && p.hookError < 1
         ? s.source.y + p.rigHeight
@@ -499,8 +547,9 @@ function drive(s, k, dt, axis) {
           : overRoof && (s.helper || landing) && s.hook.y >= limitY - 0.015
             ? limitY
             : s.loaded && (atSource || s.helper)
-              ? s.source.y + p.rigHeight
-              : p.rigHeight + 0.25
+              ? s.source.y + p.rigHeight + (p.grip?.up || 0)
+              : p.rigHeight + (p.wind ? 0.65 : 0.25))
+  const floor = min(by, stop)
   if (s.helper && s.phase === 3) {
     if (lift > 0 && p.wind && p.yGap > -0.02) lift *= limit((p.yGap * 0.98) / slow, 0, 1)
     if (lift > 0 && p.turnFirst) {
@@ -517,7 +566,11 @@ function drive(s, k, dt, axis) {
   const vmax = s.phase === 5 ? 0.25 : v * scale
   s.lineV = approach(s.lineV, lift * vmax, dt * (s.phase === 5 ? 0.52 : p.brake ? 2.4 : 1.04))
   p.instant = (s.lineV - velocity) / dt
-  s.rope = limit(s.rope - s.lineV * dt, 3.6, max(3.6, s.head.y - floor))
+  // Separate drum travel from the contact projection. Only the actual
+  // winch speed may enter the velocity constraint. Slack carries no force.
+  const down = max(0, by - floor)
+  const payout = limit(-s.lineV, (3.6 - old) / dt, down / dt)
+  s.rope = old + payout * dt
   if (overRoof && landing && !locked && s.hook.y <= floor + 0.016 && s.lineV < -0.54 && !s.helper) {
     failure(
       s,
@@ -529,15 +582,35 @@ function drive(s, k, dt, axis) {
   if ((s.rope <= 3.6 && s.lineV > 0) || (s.hook.y <= floor + 0.01 && s.lineV < 0)) s.lineV = 0
   if (locked) {
     const w = p.seat * p.seat * (3 - 2 * p.seat)
-    s.hook.x = p.before.x * (1 - w) + p.dock.x * w
-    s.hook.z = p.before.z * (1 - w) + p.dock.z * w
+    s.hook.x = p.before.hook.x * (1 - w) + p.dock.x * w
+    s.hook.z = p.before.hook.z * (1 - w) + p.dock.z * w
     s.hook.y =
       s.phase === 4
-        ? p.load.y + p.rigHeight
+        ? p.before.hook.y * (1 - w) + (s.goal.y + p.rigHeight) * w
         : limit(s.head.y - s.rope, s.goal.y + p.rigHeight - 0.73, s.goal.y + p.rigHeight)
+    if (s.phase === 4) s.rope = hypot(s.head.x - s.hook.x, s.head.y - s.hook.y, s.head.z - s.hook.z)
     s.vx = s.vy = s.vz = 0
     s.swing = 0
-  } else swing(s, dt, h, old, floor)
+    p.ropeSlack = 0
+  } else {
+    swing(s, dt, h, payout, floor)
+    const nextSupport = support == null ? stop : supportHeight(s)
+    if (nextSupport > stop + 0.25 && s.hook.y < nextSupport - 0.005) {
+      // Side of the blade intercepted a low jaw. Stop horizontal travel,
+      // retain vertical control, and let the operator hoist away.
+      s.hook.x = bx
+      s.hook.z = bz
+      s.vx = s.vz = 0
+      s.warn('Pad against blade · Raise clear')
+    }
+    if (s.phase === 1 && p.wind && !pinning) {
+      const yaw = p.brake ? 0 : axis('KeyX', 'KeyZ')
+      p.turn = approach(p.turn, 0.113 * yaw * slow, dt * 0.26)
+      p.rigYaw = wrap(p.rigYaw + p.turn * dt)
+      if (s.helper && !yaw && abs(p.rigYaw - p.startYaw) < 0.05)
+        p.rigYaw = p.startYaw + (p.rigYaw - p.startYaw) * exp(-dt * 4)
+    }
+  }
   const startYaw = p.yaw,
     startRoll = p.roll
   let strike = locked ? '' : rigContact(s)
@@ -557,7 +630,17 @@ function drive(s, k, dt, axis) {
     }
     if (s.helper && !yaw && abs(p.yaw) < 0.019) p.yaw *= exp(-5 * dt)
     if (s.helper && !roll && abs(p.roll) < 0.025) p.roll *= exp(-5 * dt)
-    const work = point(s.hook.x, s.hook.y - p.rigHeight, s.hook.z)
+    const work = p.wind ? carriedBlade(s, dt) : point(s.hook.x, s.hook.y - p.rigHeight, s.hook.z)
+    if (p.grip?.slip >= 0.42) {
+      p.load = work
+      failure(
+        s,
+        'Blade slipped',
+        'Uneven grip let the blade slide out of the pads as the saddles unloaded.',
+        true,
+      )
+      return
+    }
     strike = obstacle(s, work)
     if (!strike) p.load = work
   }
@@ -625,7 +708,8 @@ export function tickInstallation(s, dt, k) {
     return
   }
   if (s.phase === 1) {
-    if (G && !p.held) {
+    if (p.wind) gripStep(s, dt, G)
+    else if (G && !p.held) {
       if (p.onPick) {
         p.held = true
         p.anchor = { ...s.hook }
@@ -640,8 +724,8 @@ export function tickInstallation(s, dt, k) {
               : 'Stop the rig before coupling',
         )
     }
-    if (p.held) {
-      p.clamp = min(1, p.clamp + dt / (p.wind ? 1.5 : 1.9))
+    if (p.held && !p.wind) {
+      p.clamp = min(1, p.clamp + dt / 1.9)
       // Pin the lower fittings before taking the weight. The part stays on
       // its saddles while the spreader takes up the initial free play.
       const t = p.clamp * p.clamp * (3 - 2 * p.clamp)
@@ -660,16 +744,36 @@ export function tickInstallation(s, dt, k) {
     }
   } else if (s.phase === 2 || s.phase === 3) {
     if (s.phase === 2 && p.load.y >= (p.wind ? 12 : 74)) s.phase = 3
-    if (p.ready && (k.KeyJ || G)) {
+    if (!k.KeyG) p.releaseArmed = true
+    if (
+      G &&
+      p.wind &&
+      !s.helper &&
+      s.phase === 2 &&
+      p.load.y <= s.source.y + 0.04 &&
+      hypot(p.load.x - s.source.x, p.load.z - s.source.z) < 0.46
+    ) {
+      s.loaded = false
+      s.fill = 0
+      s.phase = 1
+      p.load = { ...s.source }
+      p.rigYaw = p.yaw + (p.grip?.angle || 0)
+      p.yaw = p.startYaw
+      p.roll = p.startRoll
+      p.grip = null
+      p.list = 0
+      p.opening = true
+      p.releaseArmed = false
+      s.alertEnd = 0
+    } else if (p.ready && (k.KeyJ || G)) {
       s.phase = 4
       s.alertEnd = 0
       s.slewV = s.extV = s.boomV = p.turn = p.rollRate = s.lineV = 0
-      p.before = { ...p.load, yaw: p.yaw, roll: p.roll }
-      s.rope = s.head.y - (s.goal.y + p.rigHeight)
+      p.before = { ...p.load, hook: { ...s.hook }, yaw: p.yaw, roll: p.roll }
       p.seat = 0
       impact(s, 'metal', 0.44, 510)
-    } else if (k.KeyG) {
-      if (!s.helper && s.hook.y > s.source.y + p.rigHeight + 0.28) {
+    } else if (k.KeyG && (p.releaseArmed || !p.wind)) {
+      if (!s.helper && p.load.y > s.source.y + 0.28) {
         p.releaseHeld += dt
         if (p.releaseHeld > 0.65) {
           failure(s, 'Load released', 'The rig opened before the connection carried the load.', true)

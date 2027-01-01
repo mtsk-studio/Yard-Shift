@@ -6,7 +6,13 @@ const keys =
   )
 const vectors = ['head', 'hook', 'source', 'goal', 'tool', 'fork']
 function sample(s) {
-  const v = { rackReplay: s.racks.map((r) => [r.angle, r.age, r.crush]) }
+  const v = {
+    crash: s.crash,
+    trafficPose: s.traffic
+      ? { x: s.traffic.x, z: s.traffic.z, speed: s.traffic.speed, travel: s.traffic.travel }
+      : null,
+    rackReplay: s.racks.map((r) => [r.angle, r.age, r.crush]),
+  }
   if (s.job)
     v.shift = {
       round: s.job.round,
@@ -65,7 +71,8 @@ export function review(s, view, finish) {
   range.max = last
   range.value = 0
   view.resetCamera()
-  const restore = ({ shift, soil, ...pose }) => {
+  const restore = ({ shift, soil, trafficPose, ...pose }) => {
+    if (trafficPose) Object.assign(s.traffic, trafficPose)
     Object.assign(s, pose)
     if (shift) Object.assign(s.job, shift)
     if (soil) {

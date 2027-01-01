@@ -88,7 +88,10 @@ function traffic(s, parent, g, blob) {
     unit.lights = true
     unit.time = s.time
     unit.height = 0.175
-    rig.root.position.set(a.x, 0, a.z)
+    const pose = s.crash?.other
+    rig.root.position.set(a.x, pose?.y || 0, a.z)
+    if (pose) rig.root.quaternion.copy(pose.q)
+    else rig.root.rotation.set(0, -Math.PI / 2, 0)
     shade.position.x = a.x
     shade.position.z = a.z
     rig.update(unit, 1 / 60)

@@ -1,3 +1,4 @@
+import { crashStep } from './impact-world.js'
 import { installationList, initInstallation, tickInstallation } from './installation.js'
 import { attachment } from './heavy-kinematics.js'
 import { excavate, soilStep, bedHeight } from './soil.js'
@@ -378,6 +379,10 @@ export class Session {
       tickInstallation(this, dt, k)
       return
     }
+    if (this.crash && crashStep(this, dt)) {
+      remember(this)
+      return
+    }
     racksStep(this, dt)
     fallStep(this, dt)
     if (this.event) {
@@ -412,6 +417,7 @@ export class Session {
     if (this.m.pivot) this.crane(dt, axis, slow, k)
     else {
       this.drive(dt, axis, slow, k)
+      if (this.crash) return
       if (this.m.heel) this.forks(dt, axis, slow)
       else if (this.m.access) {
         operateAccess(this, dt, axis, k)
@@ -430,6 +436,7 @@ export class Session {
         }
       }
     }
+    if (this.crash) return
     if (this.job) updateJob(this, dt, k)
     this.wasF = !!k.KeyF
     response(this, dt)
@@ -474,8 +481,10 @@ export class Session {
             return 'Shelf · Check fork height'
         }
       }
-      if (this.loaded && testShape(this, this.source, 1.17, 1.18, this.source.yaw, this.source.y))
+      if (this.loaded && testShape(this, this.source, 1.17, 1.18, this.source.yaw, this.source.y)) {
+        this.contact.part = 'Carried pallet'
         return 'Pallet · Check clearance'
+      }
       if (fltContact(this)) return this.contact.part + ' · Check clearance'
       if (!this.loaded && this.helper) {
         const [x, z] = relative({ x: this.x, z: this.z, yaw: this.yaw + (this.joint || 0) }, this.source),
@@ -674,7 +683,13 @@ export class Session {
     this.z -= sin(mid) * this.lateralSpeed * dt
     if (m.heel) this.updateFork()
     else this.updateTool()
-    if (omega || this.speed || this.lateralSpeed || prev.steer !== this.steer) {
+    if (
+      omega ||
+      this.speed ||
+      this.lateralSpeed ||
+      prev.steer !== this.steer ||
+      (m.heel && this.traffic?.speed)
+    ) {
       const hit = this.blocked()
       if (hit) {
         Object.assign(this, prev)
@@ -1112,8 +1127,8 @@ export class Session {
     const trimClearance = m.rig === 'tandem' && this.loaded ? (Math.abs(this.trim) * 3.97) / 5.62 : 0
     const bottom = this.loaded
       ? craneHeight + trimClearance + (nearDeck ? this.deck : overWater ? (this.helper ? 0.22 : -0.51) : 0)
-      : dist(this.hook, this.source) < 1
-        ? craneHeight
+      : dist(this.hook, this.source) < 1 && this.hook.y >= craneHeight + this.source.y - 0.005
+        ? craneHeight + this.source.y
         : nearDeck
           ? this.deck + 0.21
           : 0.25
@@ -1141,14 +1156,9 @@ export class Session {
     // A load on its berth stops pulling the hull down. Let the guided
     // winch pay out as the deck rises instead of repeatedly re-lifting it.
     if (payingOut) this.lineV = 0
-    let ceiling = head.y - bottom + (this.helper ? 0 : Math.max(slackAllowance, this.slack))
-    if (
-      !this.helper &&
-      (m.rig === 'air' || m.rig === 'float') &&
-      head.y < previousHead.y &&
-      (this.loaded || this.slack > 0)
-    )
-      ceiling = Math.max(ceiling, previousLength)
+    // A change of support cannot take up line on the operator's behalf.
+    // Keep slack available until the drum winds it in.
+    const ceiling = max(previousLength, head.y - bottom + (this.helper ? 0 : slackAllowance))
     const minimum = m.rig === 'air' ? 3.42 : 1.25
     this.rope = clamp(this.rope - dt * free, minimum, ceiling)
     if ((free > 0 && this.rope <= minimum) || (free < 0 && this.rope >= ceiling)) this.lineV = 0
@@ -1165,6 +1175,17 @@ export class Session {
       this.tension *= Math.exp(-dt * 9)
       this.swing = Math.atan2(Math.hypot(head.x - p.x, head.z - p.z), head.y - p.y) / rad
     } else suspended(this, previousHead, previousLength, dt, bottom)
+    if (
+      !this.loaded &&
+      this.hook.y < craneHeight + this.source.y - 0.005 &&
+      dist(previousHook, this.source) >= 1 &&
+      dist(this.hook, this.source) < 1
+    ) {
+      this.hook.x = previousHook.x
+      this.hook.z = previousHook.z
+      this.vx = this.vz = 0
+      this.warn('Hook against load · Raise clear')
+    }
     liftingContact(this, previousHook, bottom)
     if (overWater && this.loaded && this.hook.y < 1.56 && !this.helper) {
       incident(

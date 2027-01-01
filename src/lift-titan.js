@@ -13,8 +13,8 @@ export function display(parent, x, y, z, yaw, pitch, label, metric) {
   const ctx = canvas.getContext('2d')
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
-  texture.generateMipmaps = false
-  texture.minFilter = T.LinearFilter
+  texture.generateMipmaps = true
+  texture.minFilter = T.LinearMipmapLinearFilter
   const pod = new T.Group()
   pod.position.set(x, y, z)
   pod.rotation.set(pitch, yaw, 0, 'YXZ')

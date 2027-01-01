@@ -236,7 +236,7 @@ export function suspended(s, old, length, dt, bottom) {
     nz * s.vz -
     (nx * (h.x - old.x) + ny * (h.y - old.y) + nz * (h.z - old.z) + l - length) / dt
   // A flexible line can pull but cannot push the block down through a deck.
-  if (!s.helper && norm < l) {
+  if (norm < l) {
     p.x += s.vx * dt
     p.z += s.vz * dt
     p.y = Math.max(bottom, p.y + s.vy * dt)
@@ -251,9 +251,10 @@ export function suspended(s, old, length, dt, bottom) {
     return
   }
   s.slack = 0
-  s.vx -= radial * nx
-  s.vy -= radial * ny
-  s.vz -= radial * nz
+  const pull = Math.max(0, radial)
+  s.vx -= pull * nx
+  s.vy -= pull * ny
+  s.vz -= pull * nz
   p.x = h.x + nx * l
   p.z = h.z + nz * l
   p.y = Math.max(bottom, h.y + ny * l)

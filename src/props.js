@@ -1,3 +1,4 @@
+import { cartons } from './impact-world.js'
 import { courseMarkers } from './course-markers.js'
 import { cargoRig } from './industrial.js'
 import { buildPlace } from './places.js'
@@ -212,6 +213,9 @@ export function createProps(s) {
   const contact = blob(root, m.heel ? 1.27 : 2.1, m.heel ? 1.22 : 1.45, 0.47)
   let cable, hook, progress, falls, sheaves, gravel, extraHook
   const tandem = m.rig === 'tandem'
+  const parcels = [],
+    bands = [],
+    shades = []
   if (m.heel) {
     const wood = paint(0xca8c4e),
       box = new T.MeshStandardMaterial({ map: packageMap(), roughness: 0.87 })
@@ -220,12 +224,18 @@ export function createProps(s) {
       block(0.185, 0.024, 1.17, i * 0.493, 0.012, 0, wood)
     }
     for (let i = 0; i < 8; i++) block(1.2, 0.035, 0.13, 0, 0.148, -0.523 + i * 0.15, wood)
-    for (let x of [-1, 1])
-      for (let z of [-1, 1])
-        for (let j = 0; j < 2; j++) block(0.561, 0.425, 0.561, x * 0.285, 0.381 + j * 0.432, z * 0.285, box)
+    for (const { x, y, z } of cartons) {
+      parcels.push(block(0.561, 0.425, 0.561, x, y, z, box))
+      const shade = contact.clone()
+      shade.scale.set(0.49, 0.49, 1)
+      shade.material = contact.material.clone()
+      shade.visible = false
+      root.add(shade)
+      shades.push(shade)
+    }
     for (let i of [-1, 1]) {
-      block(0.028, 0.877, 1.144, i * 0.316, 0.603, 0, dark)
-      block(1.142, 0.88, 0.024, 0, 0.603, i * 0.316, dark)
+      bands.push(block(0.028, 0.877, 1.144, i * 0.316, 0.603, 0, dark))
+      bands.push(block(1.142, 0.88, 0.024, 0, 0.603, i * 0.316, dark))
     }
   } else if (m.pivot) {
     const blue = paint(0x36607a)
@@ -371,6 +381,28 @@ export function createProps(s) {
         s.loaded ? (m.pivot ? s.cargoLean : s.loadLean) : s.boxRoll || 0,
         'YXZ',
       )
+      if (s.crash) cargo.quaternion.copy(s.crash.skid.q)
+      if (m.heel) {
+        const pieces = s.crash?.parcels
+        for (const band of bands) band.visible = !pieces?.length
+        for (let i = 0; i < parcels.length; i++) {
+          const item = parcels[i],
+            pose = pieces?.[i]
+          const shade = shades[i]
+          shade.visible = !!pose
+          if (pose) {
+            shade.position.set(pose.x, 0.026, pose.z)
+            shade.material.opacity = 0.38 / (1 + Math.max(0, pose.y - 0.22) * 4)
+            if (item.parent !== root) root.add(item)
+            item.position.copy(pose)
+            item.quaternion.copy(pose.q)
+          } else if (item.parent !== cargo) {
+            cargo.add(item)
+            item.position.copy(cartons[i])
+            item.quaternion.identity()
+          }
+        }
+      }
       if (m.heel && s.loaded && s.tipAngle > 0) {
         // Apply the carrier's support-edge transform to the pallet until
         // actual release, then let the free-load integrator take over.

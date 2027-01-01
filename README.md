@@ -8,7 +8,27 @@
 
 **50 machines · 1,120 exercises** · Keyboard, touchscreen and gamepad
 
-Load a flatbed, cut two trenches in wet clay or install a wind turbine blade in a crosswind. Choose a machine with **M** or tap its name. Select any preview below to open the simulator.
+Choose a machine with **M** or tap its name. Select a preview to open the corresponding exercise.
+
+## Ultra previews
+
+Select **Settings → Graphics → Ultra** for the finest edges and shadows. **High** also smooths fine detail. **Auto** adjusts resolution as you play.
+
+| [Apex LC 700 · Approach](https://mtsk-studio.github.io/Yard-Shift/#summit700/9) | [Apex LC 700 · Lift](https://mtsk-studio.github.io/Yard-Shift/#summit700/9) |
+|:---:|:---:|
+| [![Open yoke above a turbine blade on its transport saddles](docs/previews/ultra-yoke.webp)](https://mtsk-studio.github.io/Yard-Shift/#summit700/9) | [![Both pairs of pads gripping the blade as it lifts clear of the saddles](docs/previews/ultra-blade.webp)](https://mtsk-studio.github.io/Yard-Shift/#summit700/9) |
+| Lower with **Q** and turn the yoke with **X / Z**. | Tap **G** to close the jaws. Lift with **E** and watch for slip. |
+| **[TITAN T30 · Shared aisle](https://mtsk-studio.github.io/Yard-Shift/#titan/5)** | **[TITAN T30 · Pallet transfer](https://mtsk-studio.github.io/Yard-Shift/#titan/1)** |
+| [![Crossing forklift on its side after an off-centre collision with the TITAN](docs/previews/ultra-crossing.webp)](https://mtsk-studio.github.io/Yard-Shift/#titan/5) | [![Loose cartons on the warehouse floor after a fork strike broke the restraints](docs/previews/ultra-pallet.webp)](https://mtsk-studio.github.io/Yard-Shift/#titan/1) |
+| Impact speed, height and angle affect whether the crossing truck slides, rocks or rolls. | A hard strike above the skid can break the restraints. Use **Review motion** to replay the spill. |
+
+## What changed
+
+- **Graphics** — High and Ultra combine supersampling with hardware anti-aliasing where available. Cab displays and rear mirrors are clearer.
+- **Blade handling** — With **Helper off**, the jaws can close empty. Tap **G** again to reopen. An uneven grip can slip as the blade leaves its supports.
+- **Hoist lines** — Slack lines bow. Moving a lowered yoke across the blade no longer makes the winch snap the hook upward.
+- **Collisions** — [Cannon-es](https://github.com/pmndrs/cannon-es) simulates the trucks, skid and individual cartons after a serious impact. The report waits for motion to settle.
+- **Sound and replay** — Chassis and pallet impacts have separate sounds. Scrub through the incident to see where the trucks and cartons landed.
 
 ## Heavy lift projects
 
@@ -41,13 +61,7 @@ Each crane has **10 projects**. Press **0** to switch between cab detail and the
 | [480 challenges](docs/machines.md#challenges) | Negotiate tight turns, control suspended loads or complete a sequence of cuts. |
 | [20 heavy lift projects](docs/machines.md#heavy-lift-projects) | Build rooftop steelwork or install turbine blades. The last two projects on each crane have fixed weather. |
 
-## What changed
-
-- **Crane detail** — Inspect the lattice joints, hydraulic climbing frame, moving trolley and winches. Look through the glass to see mapped interiors, moving joysticks and a live load monitor.
-- **Load handling** — Fork depth and load balance affect pallet support. Watch for sway, overload, impacts and tipping. The incident report waits for the motion to settle.
-- **Excavation** — Extend or pull in the stick, cut into deformable soil and tip the bucket. Shallow cuts collect partial loads. Spilled material misses the delivery total.
-- **Weather and terrain** — Try dusk, wind, rain or both wind and rain. Watch the windsocks and load drift, dig through textured sand or work over reflective harbour water.
-- **Controls** — Press **H** for machine controls, **4** for weather, **5** for Load lab and **6** for Helper. Press **7** to hide the map and instruments while keeping the controls.
+**Quick controls** · **H** machine controls · **4** weather · **5** Load lab · **6** Helper · **7** hide instruments and map · **V** sound
 
 Simulation only. The fictional equipment limits cannot establish safe working loads or qualify an operator.
 

@@ -204,7 +204,16 @@ export function freePallet(s, dt, dir, landing, prev) {
     const patch = contactPatch(s)
     s.phase = s.phase === 3 ? 3 : patch.count ? 1 : 0
     const top = s.fork.y - p.y
+    if (patch.count && top < 1.086 && top + prev.height - s.height >= 1.086 && s.liftV < 0) {
+      const closing = -s.liftV
+      s.height = prev.height
+      s.liftV = 0
+      s.updateFork()
+      if (closing > 0.16) recordHit(s, closing, s.mass, 'Pallet top')
+      return
+    }
     const trip = palletContact(s, dt, patch, top, recordHit, testShape)
+    if (s.crash) return
     if (trip) {
       startDrop(
         s,

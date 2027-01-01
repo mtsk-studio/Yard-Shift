@@ -419,7 +419,7 @@ function changeWeather() {
 function settings() {
   show(
     'Settings',
-    `<div class="guide">Conditions<select aria-label="Conditions" id="conditions" ${s.project?.weatherLock ? 'disabled' : ''}>${skies.map((v, i) => '<option value="' + v + '" ' + (s.weather === v ? 'selected' : '') + '>' + skyName[v] + (s.project?.weatherLock ? ' · Fixed' : '') + '</option>').join('')}</select></div><div class="guide">Graphics<select aria-label="Graphics" id="quality">${['Auto', 'High', 'Low'].map((l) => `<option ${opt.quality === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>${Object.entries(
+    `<div class="guide">Conditions<select aria-label="Conditions" id="conditions" ${s.project?.weatherLock ? 'disabled' : ''}>${skies.map((v, i) => '<option value="' + v + '" ' + (s.weather === v ? 'selected' : '') + '>' + skyName[v] + (s.project?.weatherLock ? ' · Fixed' : '') + '</option>').join('')}</select></div><div class="guide">Graphics<select aria-label="Graphics" id="quality">${['Auto', 'Ultra', 'High', 'Low'].map((l) => `<option ${opt.quality === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>${Object.entries(
       {
         sound: 'Machine and impact sounds',
         map: 'Site map',
@@ -435,12 +435,13 @@ function settings() {
       )
       .join(
         '',
-      )}<p>Auto adjusts resolution based on frame time. Low disables live shadows.</p><p class="note">Practice only. The simulated limits are fictional. Use the applicable manual and supervised training for real equipment.</p><div class="actions"><button id="about">Sources & credits</button><button id="back" class="primary">Done</button></div>`,
+      )}<p>Auto adapts to frame time. High and Ultra smooth fine edges. Ultra uses more GPU memory. Low disables live shadows.</p><p class="note">Practice only. The simulated limits are fictional. Use the applicable manual and supervised training for real equipment.</p><div class="actions"><button id="about">Sources & credits</button><button id="back" class="primary">Done</button></div>`,
   )
   $('#conditions').onchange = (e) => setWeather(e.target.value)
   $('#quality').onchange = (e) => {
     opt.quality = e.target.value
     view.resize()
+    dirty = true
     persist()
   }
   for (const b of $$('[data-opt]'))
@@ -977,10 +978,12 @@ async function init() {
   try {
     await new Promise((resolve) => requestAnimationFrame(resolve))
     view = new View(scene, opt)
-    // A teacher can share one project directly, e.g. #summit700/9.
+    // README and classroom links number drills from one, e.g. #titan/5.
     const [entry, number] = location.hash.toLowerCase().slice(1).split('/')
-    const machine = units.find((m) => m.id === entry) || lifts[0]
-    const level = machine.project && /^(?:0?[1-9]|10)$/.test(number) ? Number(number) - 1 : 0
+    const selected = units.find((m) => m.id === entry)
+    const machine = selected || lifts[0]
+    const drill = /^\d{1,2}$/.test(number) ? Number(number) : 0
+    const level = selected && drill > 0 && drill <= drills(machine).length ? drill - 1 : 0
     await start(machine, level)
     if (import.meta.env?.DEV)
       globalThis.yard = {

@@ -16,8 +16,19 @@ export function controls(m) {
       wind
         ? ['R F', 'Pitch', 'Roll the blade to index the root', 'Pitch +', 'Pitch −']
         : ['R F', 'Trolley', 'Move trolley out / in', 'Out', 'In'],
-      ['X Z', 'Yaw', 'Rotate suspended load left / right', 'Yaw +', 'Yaw −'],
-      ['G', 'Rig', 'Grip or release the load', 'Rig'],
+      [
+        'X Z',
+        'Yaw',
+        wind ? 'Rotate yoke or blade left / right' : 'Rotate suspended load left / right',
+        'Yaw +',
+        'Yaw −',
+      ],
+      [
+        'G',
+        'Rig',
+        wind ? 'Close or open jaws · Hold to release in flight with Helper off' : 'Grip or release the load',
+        'Rig',
+      ],
       [
         'J',
         wind ? 'Fasten' : 'Engage',
@@ -462,7 +473,7 @@ export function mapDraw(c, s, big) {
   if (s.testBlock) dot(s.testBlock, 10, '#f69842', true)
   if (s.traffic) {
     dot(s.traffic, 11, '#f37139', true)
-    dot({ x: 3.8, z: s.traffic.z + 3.19 }, 7, s.traffic.ok ? '#5fd793' : '#fc6449')
+    dot({ x: 3.8, z: s.traffic.lane + 3.19 }, 7, s.traffic.ok ? '#5fd793' : '#fc6449')
   }
   for (const a of s.cones) dot(a, 2.4, a.struck ? '#f0432e' : '#ffa354')
   dot(s.goal, 12, '#ffbe253d', true)
@@ -525,7 +536,15 @@ export class FX {
     if (a.state === 'suspended') a.resume().catch(() => {})
     this.mixer = a.createGain()
     this.mixer.gain.value = 0
-    this.mixer.connect(a.destination)
+    // Keep the wheel, frame and carton transients from clipping when
+    // several contacts land in the same audio buffer.
+    const limiter = a.createDynamicsCompressor()
+    limiter.threshold.value = -6
+    limiter.knee.value = 5
+    limiter.ratio.value = 12
+    limiter.attack.value = 0.002
+    limiter.release.value = 0.17
+    this.mixer.connect(limiter).connect(a.destination)
     const voice = (type) => {
       const o = a.createOscillator(),
         g = a.createGain()
@@ -640,7 +659,9 @@ export class FX {
     run(
       this.road,
       steel ? 860 : 280 + v * 50,
-      (steel ? 0.32 : s.m.heel ? 0.07 : 0.23) * roll + Math.min(0.55, s.impact) + 0.18 * (s.spill || 0),
+      (steel ? 0.32 : s.m.heel ? 0.07 : 0.23) * roll +
+        Math.min(0.055, s.impact * 0.07) +
+        0.18 * (s.spill || 0),
     )
     const cut = s.clay ? Math.min(1, s.clay.cutRate / s.clay.capacity) : 0
     run(

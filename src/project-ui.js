@@ -49,9 +49,21 @@ export function alignment(s, touch) {
       '4 pins seated · Rails clear',
     ][p.stage]
     progress = p.climb
+  } else if (t === 1 && w && (p.opening || p.pendingGrip || (!p.held && p.clamp))) {
+    action = p.opening
+      ? 'Opening the yoke'
+      : p.pendingGrip
+        ? 'Settling on the blade'
+        : touch
+          ? 'Tap Open to reset the jaws'
+          : 'Jaws empty · G to open'
+    data = p.opening || p.pendingGrip ? 'Wait for the pads' : 'No blade held'
+    progress = p.opening ? 1 - p.clamp : p.clamp
   } else if (t === 1 && p.held) {
-    action = w ? 'Closing pads around blade' : 'Engaging both shackle pins'
-    data = pct(p.clamp) + ' · Keep controls neutral'
+    action = w ? 'Closing yoke' : 'Engaging both shackle pins'
+    data =
+      pct(p.clamp) +
+      (w && !s.helper ? (touch ? ' · Tap Rig to reverse' : ' · G to reverse') : ' · Keep controls neutral')
     progress = p.clamp
   } else if ((t === 1 && p.onPick) || (t === 3 && p.ready)) {
     ready = true
@@ -65,6 +77,7 @@ export function alignment(s, touch) {
           ? 'Indexed · Feed next'
           : 'In guides · Lower next'
   } else if (t === 1 || t === 3) {
+    const skew = w && t === 1 && abs(p.fit.angle) >= 0.045
     const pitch = w && t === 3 && abs(roll) >= 1.5
     const twist = t === 3 && abs(yaw) >= (w ? 0.85 : 1.45)
     const settling = !showAngle && !showRadius && distance > (w ? 0.27 : 0.21)
@@ -73,24 +86,33 @@ export function alignment(s, touch) {
     const adjusted = working ? Math.max(0, 74 - p.load.y) : h
     const lift = abs(adjusted) > (t === 1 ? 0.1 : 0.16) && !p.turnFirst
     const floating = t === 3 && p.inGuide && p.vertical
-    action = p.turnFirst
-      ? 'Slew clear of the boom first'
-      : floating
-        ? 'Stop all axes and settle'
-        : steering
-          ? 'Align the ' + (t === 1 ? 'rig' : w ? 'blade root' : 'girder above the roof')
-          : twist
-            ? 'Rotate the load in plan'
-            : pitch
-              ? 'Roll the blade to align the index'
-              : settling
-                ? 'Hold to damp swing'
-                : lift
-                  ? adjusted < 0
-                    ? 'Lower at creep speed'
-                    : 'Raise to working height'
-                  : 'Stop and steady the rig'
+    action = skew
+      ? 'Turn the yoke parallel to the blade'
+      : p.turnFirst
+        ? 'Slew clear of the boom first'
+        : floating
+          ? 'Stop all axes and settle'
+          : steering
+            ? 'Align the ' + (t === 1 ? 'rig' : w ? 'blade root' : 'girder above the roof')
+            : twist
+              ? 'Rotate the load in plan'
+              : pitch
+                ? 'Roll the blade to align the index'
+                : settling
+                  ? 'Hold to damp swing'
+                  : lift
+                    ? adjusted < 0
+                      ? 'Lower at creep speed'
+                      : 'Raise to working height'
+                    : 'Stop and steady the rig'
     const hints = []
+    if (skew)
+      hints.push(
+        txt(p.fit.angle > 0 ? 'Z' : 'X', p.fit.angle > 0 ? 'Yaw −' : 'Yaw +') +
+          ' ' +
+          fmt(p.fit.angle / degree, 1) +
+          '°',
+      )
     if (showAngle) hints.push((angle > 0 ? a : d) + ' ' + fmt(angle, 1) + '°')
     if (showRadius) hints.push((p.deltaR > 0 ? out : inward) + ' ' + fmt(p.deltaR) + 'm')
     if (lift && (canLower || adjusted > 0)) hints.push((adjusted > 0 ? up : down) + ' ' + fmt(adjusted) + 'm')
@@ -100,7 +122,7 @@ export function alignment(s, touch) {
     data = hints.join('  ·  ') || txt('Space', 'Hold') + ' · Damp sway'
     data += '\n' + trial + ' ' + fmt(distance) + ' m · ' + fmt(speed) + ' m/s'
   } else if (t === 2) {
-    action = 'Hold ' + up + ' to lift clear'
+    action = p.grip?.strength < 1 ? 'Uneven grip · Lower and regrip' : 'Hold ' + up + ' to lift clear'
     data = 'Raise ' + fmt((w ? 12 : 74) - p.load.y, 1) + ' m · ' + pct(s.usage) + ' load'
   } else if (t === 4) {
     action = touch ? op[1] + ' · Tap or hold' : 'Hold ' + actionKey + ' · ' + op[1]
@@ -173,7 +195,7 @@ export function projectHud(s, touch) {
   button.hidden = !op || s.done
   if (op) {
     button.dataset.key = 'Key' + op[0]
-    button.title = op[1] + ' · Tap to step or hold to move'
+    button.title = op[1] + (op[0] === 'G' ? ' · Tap once' : ' · Tap to step or hold to move')
     write(button, (touch ? '' : op[0] + '  ·  ') + op[1])
     button.style.setProperty('--stroke', pct(ui.progress))
   }

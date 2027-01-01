@@ -1,3 +1,4 @@
+import { lifts } from './lifts.js'
 import { behaviour } from './response.js'
 // Contact and weather state shared by simulation, instruments and visual effects.
 // The coefficients describe fictional training conditions on a level plane.
@@ -23,6 +24,8 @@ export function prepareConditions(s) {
     s.traffic = {
       x: m.heel ? -10.5 : -13,
       z: m.heel ? 0 : before ? 4 : -4,
+      unit: m.heel ? lifts[1] : null,
+      lane: m.heel ? 0 : before ? 4 : -4,
       elapsed: 0,
       before,
       active: false,
@@ -113,6 +116,11 @@ export function junction(s, dt, k) {
   if (!s.m.pivot && k.KeyB) s.hornTime = 0.19
   const a = s.traffic
   if (!a) return
+  if (a.stopped) {
+    // Resume the crossing only after the operator has backed clear.
+    if (hypot(s.x - a.x, s.z - a.z) > s.m.length * 0.5 + 2.5) a.stopped = max(0, a.stopped - dt)
+    return
+  }
   const ready = a.before || s.loaded
   if ((!ready && !a.active) || !s.started) return
   const first = !a.active

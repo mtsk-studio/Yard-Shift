@@ -1,3 +1,5 @@
+import { hoistLines } from './hoist-lines.js'
+import { rigAngle } from './blade-grip.js'
 import { blockAndHook } from './crane-rigging.js'
 import * as T from 'three'
 import { group, kit, ink, steel, light, chrome, black, orange, sides } from './kit.js'
@@ -225,7 +227,7 @@ export function giantCrane(m) {
   const block = group(root, 'Reeved hook block')
   const wind = m.project === 'wind',
     w = wind ? 1.46 : 0.95
-  const ropes = Array.from({ length: m.hoist.falls }, () => k.link(root, ink, wind ? 0.057 : 0.043))
+  const ropes = hoistLines(root, m.hoist.falls, w, wind ? 0.057 : 0.043)
   const swivel = blockAndHook(k, block, w)
   k.finish()
   return {
@@ -247,14 +249,8 @@ export function giantCrane(m) {
       }
       block.position.set(s.hook.x, s.hook.y, s.hook.z)
       block.rotation.y = s.slew
-      swivel.rotation.y = p.yaw - s.slew
-      ropes.forEach((f, i) => {
-        const x = (i / (ropes.length - 1) - 0.5) * w
-        f(
-          [s.head.x + x * co, s.head.y, s.head.z - x * si],
-          [s.hook.x + 0.67 * x * co, s.hook.y + 1.53, s.hook.z - 0.67 * x * si],
-        )
-      })
+      swivel.rotation.y = rigAngle(s) - s.slew
+      ropes(s)
     },
   }
 }

@@ -56,7 +56,19 @@ export function climb(s, k, dt) {
 export function station(s) {
   const p = s.project
   if (s.phase === 0) return climbSteps[p.stage]
-  if (s.helper && s.phase === 1 && !p.held && !p.onPick && p.hookError < 0.2 && p.yGap < -0.115)
+  if (p.wind && s.phase === 1) {
+    if (p.opening || p.held || p.pendingGrip) return null
+    if (p.clamp) return ['G', 'Open yoke', 'Open']
+    if (!s.helper) return ['G', 'Close yoke', 'Close']
+  }
+  if (
+    s.helper &&
+    s.phase === 1 &&
+    !p.held &&
+    !p.onPick &&
+    p.hookError < (p.wind ? 0.35 : 0.2) &&
+    p.yGap < (p.wind ? -0.16 : -0.115)
+  )
     return ['Q', 'Lower to pickup', 'Lower']
   if (
     s.helper &&

@@ -48,6 +48,7 @@ Press **V** or tap the speaker for machine and impact sounds. After an incident,
 | --- | --- |
 | Choose equipment and a drill | **M** or tap the machine name |
 | Show the selected machine’s controls | **H** or **Pause → Controls** |
+| Graphics quality | **Settings → Graphics** offers Auto, Ultra, High and Low. Ultra uses more GPU memory. |
 | Toggle Helper | **6** or the **Helper** button |
 | Change load and support settings | **5** or **Load lab** |
 | Show live instruments | **T** or tap the gauges |
@@ -62,11 +63,13 @@ Press **V** or tap the speaker for machine and impact sounds. After an incident,
 
 **Helper on** gives prompts and limits some movements. **Helper off** allows mistakes such as shallow pickups and releasing a suspended load. Mechanical stops, hydraulic relief and serious incident stops still apply.
 
-**Load lab** restarts the drill with the chosen mass, balance or support settings. Watch wheel lift, support margin, load demand and line tension. **Review motion** replays the last eight seconds of a recorded run.
+**Load lab** restarts the drill with the chosen mass, balance or support settings. Watch wheel lift, support margin, load demand and line tension. **Review motion** lets you scrub through a recorded run, including the movement of both trucks and any loose cartons after a collision.
 
 ## Lift trucks
 
 Drive and steer with **W / S** and **A / D**. Lift or lower with **E / Q**, tilt with **X / Z** and adjust reach with **R / F**. Where fitted, **U / I** shifts the carriage and **Y / O** changes fork spacing.
+
+In [Shared aisle](https://mtsk-studio.github.io/Yard-Shift/#titan/5), stop at the signal and wait for the other forklift to clear. With Helper off, a collision can push or overturn the other truck. In [Pallet transfer](https://mtsk-studio.github.io/Yard-Shift/#titan/1), the height of a fork strike affects whether the skid moves or the cartons break free.
 
 Try **Load a flatbed** to carry a pallet from the warehouse to the truck. Use the tool camera to check the fork tips and pallet support. Relay P20 handles low transfers only.
 
@@ -112,6 +115,8 @@ Both cranes have ten projects. In **Pause**, choose **From pickup** or **Final c
 | Transit | **8** toggles 4× time during clear vertical hoists. |
 
 On a touchscreen, tap the highlighted action for a short movement or hold it for a continuous one. The cab display shows load demand, radius and hook height.
+
+**Apex pickup** · Lower with **Q**. Turn the yoke with **X / Z** to line up both pairs of pads. Tap **G** or **Rig** to close. Lift with **E**. With Helper off, the jaws can close empty or grip unevenly. Tap **G** to reopen empty jaws. Holding **G** while carrying an unsecured blade can release it.
 
 **Apex LC 700** · Use **W / S** to change the boom angle. **R / F** rolls the blade around its long axis to match the orange pitch marks. Engage the guides with **J**, feed the studs with **R** and tighten each group with **J**. Try [Crosswind approach](https://mtsk-studio.github.io/Yard-Shift/#summit700/9).
 

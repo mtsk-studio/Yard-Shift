@@ -11,6 +11,7 @@ export function optics(view) {
   const screen = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 4)
   screen.position.z = 1
   const target = new T.WebGLRenderTarget(432, 144)
+  target.samples = Math.min(4, r.capabilities?.maxSamples || 0)
   const panel = new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.MeshBasicMaterial({ map: target.texture, side: T.DoubleSide }),
@@ -81,6 +82,8 @@ export function optics(view) {
         return
       }
       if (active && lastWeather === s.weather && s.time >= last && s.time - last < 0.094) return
+      const width = view.opt.quality === 'Ultra' ? 864 : view.opt.quality === 'High' ? 648 : 432
+      if (target.width !== width) target.setSize(width, width / 3)
       active = true
       last = s.time
       lastWeather = s.weather

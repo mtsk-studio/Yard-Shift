@@ -2,10 +2,12 @@
 // the least penetration and retain the outward normal for impulse response.
 import { fltContact, accessContact, workContact, upperContact } from './envelopes.js'
 export { fltContact }
+import { profiles } from './dynamics.js'
+import { beginCrash, strikeTraffic } from './impact-world.js'
 import { hitRack } from './consequences.js'
 const { min, max, abs, sin, cos, hypot } = Math
 const clamp = (v, l, h) => min(h, max(l, v))
-function sat(p, w, d, o, yaw) {
+export function sat(p, w, d, o, yaw) {
   const x = p.x - o.x,
     z = p.z - o.z
   if (abs(x) > (w + d + o.w + o.d) * 0.5 || abs(z) > (w + d + o.w + o.d) * 0.5) return null
@@ -61,8 +63,11 @@ export function objects(s) {
   const out = s.solids
   if (s.traffic) {
     const a = s.traffic
-    s.crossingBox.x = a.x
-    s.crossingBox.vx = a.speed
+    for (const box of s.crossingShapes) {
+      box.x = a.x + box.dx
+      box.z = a.z + box.dz
+      box.vx = a.speed
+    }
   }
   return out
 }
@@ -82,15 +87,21 @@ export function prepareContact(s) {
         h: 2.68,
         tag: 'Signal post',
       })
-    s.crossingBox = {
-      x: a.x,
-      z: a.z,
-      w: m.heel ? 3.21 : 9.17,
-      d: m.heel ? 1.13 : 2.51,
-      h: m.heel ? 2.19 : 3.76,
-      tag: 'Cross traffic',
+    // A passing truck's blades are not a solid wall up to the cab roof.
+    s.crossingShapes = []
+    const shape = (dx, dz, w, d, bottom, h) => {
+      const box = { dx, dz, x: a.x + dx, z: a.z + dz, w, d, bottom, h, tag: 'Cross traffic', crossing: true }
+      s.crossingShapes.push(box)
+      s.solids.push(box)
+      return box
     }
-    s.solids.push(s.crossingBox)
+    if (a.unit) {
+      const truck = a.unit
+      s.crossingBox = shape(0, 0, truck.length, truck.width, 0, 1)
+      shape(0, 0, truck.length * 0.59, truck.width * 0.92, 1, truck.cab[1] + 0.47)
+      shape(truck.length * 0.45, 0, 0.16, truck.width * 0.84, 1, truck.cab[1] + 0.47)
+      for (const side of [-1, 1]) shape(truck.heel + 0.57, side * 0.281, 1.14, 0.109, 0.129, 0.175)
+    } else s.crossingBox = shape(0, 0, 9.17, 2.51, 0, 3.76)
   }
   if (s.lab?.obstacle) {
     let x = 0,
@@ -201,7 +212,13 @@ export function plantContact(s) {
 import { impact as soundImpact } from './impacts.js'
 export function recordHit(s, velocity, mass, part) {
   if (velocity < 0.18 || s.hitCooldown > 0) return
-  if (velocity > 0.5 && part !== 'Dropped load' && !s.fallStrike) soundImpact(s, 'metal', velocity, mass)
+  if (velocity > 0.5 && part !== 'Dropped load' && !s.fallStrike)
+    soundImpact(
+      s,
+      part.includes('Pallet') ? 'pallet' : part === 'Cross traffic' ? 'chassis' : 'metal',
+      velocity,
+      mass,
+    )
   const energy = (0.5 * mass * velocity * velocity) / 1000
   s.contacts++
   s.impactEnergy += energy
@@ -249,6 +266,29 @@ export function driveImpact(s, hit) {
     mass = s.profile.kg + s.payload
   const inertia = (s.physical.roll ** 2 + s.physical.pitch ** 2) * (1 + (0.29 * s.payload) / s.profile.kg)
   const eff = mass / (1 + (arm * arm) / inertia)
+  if (!s.helper && m.heel) {
+    if (h.object.crossing) {
+      // A moving truck must respond even when our truck is stationary.
+      if (v > 0.36) {
+        recordHit(s, v, 1 / (1 / eff + 1 / profiles[s.traffic.unit.id].kg), h.object.tag)
+        strikeTraffic(s, h, v, lever)
+        return
+      }
+      if (v > 0) {
+        s.traffic.speed = 0
+        s.traffic.stopped = 1.2
+      }
+    }
+    if (s.loaded && h.part === 'Carried pallet' && v > 2.45 && !h.object.rest) {
+      recordHit(s, v, s.mass, 'Pallet impact')
+      beginCrash(s, {
+        speed: v,
+        broken: true,
+        reason: 'The leading face of the load hit an obstruction. The restraints failed.',
+      })
+      return
+    }
+  }
   const impulse = eff * v * (1 + s.balance.restitution)
   const dx = (impulse * nx) / mass,
     dz = (impulse * nz) / mass

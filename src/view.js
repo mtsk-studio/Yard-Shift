@@ -45,10 +45,15 @@ export class View {
     this.mobile = mobile
     const renderer = (this.renderer = new T.WebGLRenderer({
       canvas,
-      antialias: !mobile,
+      // WebGL fixes sample coverage at context creation, before the operator
+      // can switch from Auto to High or Ultra (including on touch screens).
+      antialias: true,
       powerPreference: 'high-performance',
       alpha: false,
     }))
+    const gl = renderer.getContext?.()
+    this.msaa = gl?.getParameter?.(gl.SAMPLES) || 0
+    this.maxEdge = Math.min(8192, gl?.getParameter?.(gl.MAX_RENDERBUFFER_SIZE) || 4096)
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFShadowMap
     renderer.shadowMap.autoUpdate = false
@@ -252,16 +257,22 @@ export class View {
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
     const q = this.opt.quality
-    const ratio =
-      q === 'High'
-        ? Math.min(1.78, devicePixelRatio)
-        : q === 'Low'
-          ? 0.74
-          : Math.min(this.mobile ? 1.55 : 1.32, devicePixelRatio)
-    const target =
-      q === 'Auto'
-        ? Math.min(ratio, Math.sqrt((this.mobile ? 1250000 : 2300000) / (w * h))) * this.ratio
-        : ratio
+    const ultra = q === 'Ultra'
+    const enhanced = ultra || q === 'High'
+    const pixels = Math.max(1, w * h)
+    // Multisampling covers silhouettes. Supersampling also filters the fine
+    // detail within triangles, including cables and distant hazard stripes.
+    // Work in CSS pixels so a 1x monitor gets a real quality increase.
+    const budget = ultra ? (this.mobile ? 5200000 : 10000000) : this.mobile ? 3200000 : 5500000
+    const native = Math.max(1, devicePixelRatio)
+    const preferred = ultra ? Math.max(2, native * 1.35) : Math.max(this.msaa > 1 ? 1.5 : 1.75, native * 1.08)
+    const ratio = enhanced
+      ? Math.min(preferred, Math.max(1, Math.sqrt(budget / pixels)))
+      : q === 'Low'
+        ? 0.74
+        : Math.min(this.mobile ? 1.55 : 1.32, native, Math.sqrt((this.mobile ? 1250000 : 2300000) / pixels)) *
+          this.ratio
+    const target = Math.min(ratio, this.maxEdge / Math.max(w, h))
     const buffer = this.renderer.domElement
     if (this.renderer.getPixelRatio() !== target) {
       // Render at the new scale and size with a single drawing-buffer allocation.
@@ -270,7 +281,10 @@ export class View {
     if (buffer.width !== Math.floor(w * target) || buffer.height !== Math.floor(h * target))
       this.renderer.setSize(w, h, false)
     this.sun.castShadow = q !== 'Low'
-    const mapSize = q === 'High' ? 2048 : this.mobile ? 1024 : 1536
+    const mapSize = Math.min(
+      this.maxEdge,
+      ultra && !this.mobile ? 3072 : enhanced ? 2048 : this.mobile ? 1024 : 1536,
+    )
     if (this.sun.shadow.mapSize.x !== mapSize) {
       const shadow = this.sun.shadow
       shadow.map?.dispose()
@@ -664,7 +678,12 @@ export class View {
         yaw = s.yaw + Math.min(angle, 0.32)
         pitch = Math.max(pitch, 0.46)
       }
-      if (s.event && !m.pivot && s.tipAngle > 0.015) {
+      if (s.crash) {
+        const point = s.crash.other || s.crash.skid
+        const span = Math.hypot(s.x - point.x, s.z - point.z)
+        look.set((s.x + point.x) * 0.5, Math.max(0.88, point.y * 0.5 + 0.55), (s.z + point.z) * 0.5)
+        distance = Math.max(distance, (span * 0.7 + 5.8) * scale)
+      } else if (s.event && !m.pivot && s.tipAngle > 0.015) {
         // The normal camera tracks the tool as if upright. During a roll the
         // actual cab, platform and mast now lie to one side of that point.
         const root = this.model.root
@@ -727,6 +746,7 @@ export class View {
       (bounds.z - 0.25 - Math.sign(nz) * o.z) / Math.max(0.001, Math.abs(nz)),
     )
     for (const p of obstacles) {
+      if (this.s.crash && p.crossing) continue
       const l = (p.x - p.w * 0.5 - 0.16 - o.x) / (nx || 0.00001),
         r = (p.x + p.w * 0.5 + 0.16 - o.x) / (nx || 0.00001)
       const a = (p.z - p.d * 0.5 - 0.16 - o.z) / (nz || 0.00001),
@@ -766,10 +786,16 @@ export class View {
         this.yawOffset = s.m.heel
           ? Math.abs(s.x) > 1.4
             ? Math.atan2(-s.x, 2.3) - s.yaw
-            : 0.235 * (s.tipDir[0] > 0 ? 1 : -1)
+            : (s.crash ? 0.97 : 0.235) * (s.tipDir[0] > 0 ? 1 : -1)
           : Math.atan2(-s.x, -s.z) - s.yaw + 0.38
       }
       this.orbit = true
+    }
+    if (s.crash) {
+      this.model.update(s, dt)
+      unit.position.copy(s.crash.driver)
+      unit.quaternion.copy(s.crash.driver.q)
+      return
     }
     if (s.tipAngle > 0) {
       const [x, z] = s.tipDir
@@ -801,7 +827,7 @@ export class View {
       Math.abs(s.lineV) < 0.015
     const rate = idleLift
       ? 6
-      : this.opt.quality === 'High'
+      : this.opt.quality === 'High' || this.opt.quality === 'Ultra'
         ? 60
         : this.mobile || this.ratio < 0.86
           ? 15
