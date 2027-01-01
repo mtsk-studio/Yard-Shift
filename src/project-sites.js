@@ -1,3 +1,4 @@
+import { jawPose } from './yoke-contact.js'
 import { padStation, rigAngle, bladeSection } from './blade-grip.js'
 import { slingSet, liftEyes, windFlags } from './crane-rigging.js'
 import * as T from 'three'
@@ -742,21 +743,11 @@ export function projectSite(s) {
         )
       }
       for (const [jaw, pad, piston, a, side] of jaws) {
-        jaw.rotation.x = -side * 0.54 * (1 - p.clamp)
-        const fit = s.phase === 1 ? p.fit : p.grip
-        const contact = fit && !p.failed ? min(1, (a < 0 ? fit.left : fit.right) * 3) * (1 - p.seat) : 0
-        const transverse = contact ? fit.across - a * spread * sin(fit.angle) : 0
-        const t = min(1, max(0, (p.offset + a * spread + (contact ? fit.along : 0)) / p.length))
-        const halfChord = 0.06 + 2.22 * (1 - t) ** 0.62
-        const theta = 0.25 * (1 - t) - 0.074 + p.roll
-        const face = halfChord * (0.066 + 0.16 * side) + 1.52 * t * t * t
-        pad.rotation.x = theta * p.clamp
-        pad.position.y = -3.37 - p.clamp * ((face + 0.1 * side) * sin(theta) - 0.74 * t * t * cos(p.roll))
-        pad.position.z = -side * (0.67 * (1 - p.clamp) + (2 - (side * face + 0.113) * cos(theta)) * p.clamp)
-        if (contact) {
-          pad.position.z -= transverse * p.clamp * contact
-          pad.position.y -= fit.up * p.clamp * contact
-        }
+        const pose = jawPose(s, a, side, s.phase === 1 ? p.fit : p.grip)
+        jaw.rotation.x = pose.angle
+        pad.rotation.x = pose.tilt
+        pad.position.y = pose.y
+        pad.position.z = pose.z
         piston([0, -3.37, 0], [0, pad.position.y, pad.position.z])
       }
       marker.visible = !s.event && s.helper && s.phase >= 2 && s.phase <= 4 && p.seat < 0.95

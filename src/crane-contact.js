@@ -2,7 +2,7 @@
 // Energy is a feedback metric, never a structural damage limit.
 import { rigAngle, bladeFloor } from './blade-grip.js'
 import { steelHit, bladeContact } from './project-clearance.js'
-import { impact } from './impacts.js'
+import { impact, cue, contactMaterial } from './impacts.js'
 const { abs, min, max, sin, cos, hypot, sqrt, PI } = Math
 const clamp = (n, a, b) => min(b, max(a, n))
 export function roofContact(s, q) {
@@ -91,18 +91,26 @@ export function startDamage(s, title, drop) {
     d.rate = tip ? 0.031 : 0.18
     if (!tip) d.broken = true
   }
-  impact(s, 'metal', max(0.43, speed), arm ? 118000 : s.mass)
+  // A slipped or released load is still in the air. The landing below
+  // supplies the crash; the release itself is a short mechanical sound.
+  if (tip) cue(s, 'buckle', 1.2, s.profile.kg)
+  else if (title === 'Hoist overload') cue(s, 'cable', 2.3, s.mass, s.hook)
+  else if (title === 'Blade slipped' || title === 'Load released')
+    cue(s, title === 'Blade slipped' ? 'slip' : 'unrig', 1, p.rigMass, s.hook)
+  else impact(s, contactMaterial(title), max(0.43, speed), arm ? 118000 : s.mass, s.hook)
+  if (broken) cue(s, 'buckle', speed, 118000, s.head)
 }
 function damageMast(s, energy) {
   const d = s.project.failed
   d.towerHit = true
+  cue(s, 'buckle', max(1, sqrt(energy / 48000)), 96000, s.head)
   d.energy = max(d.energy, energy)
   d.leanRate = min(0.28, 0.025 + sqrt(energy / 1e8))
   d.rotor = -1
   d.dent = 1
   d.at = s.incidentTime
   d.effect = 'Impact propagated into the turbine mast and rotor.'
-  impact(s, 'chassis', Math.sqrt((2 * energy) / 163000), 163000)
+  impact(s, 'chassis', Math.sqrt((2 * energy) / 163000), 163000, s.head, 'lattice')
 }
 // Integrate the overturn around the track edge, then sweep the actual boom
 // against the turbine. Unrelated nearby turbines never receive damage.
@@ -138,7 +146,7 @@ function fall(s, dt) {
   if (height < 1.6) {
     d.rest = true
     d.at = s.incidentTime
-    impact(s, 'chassis', d.rate * dist, 113000)
+    impact(s, 'chassis', d.rate * dist, 113000, s.head, 'lattice')
   }
 }
 export function damageStep(s, dt) {
@@ -149,7 +157,13 @@ export function damageStep(s, dt) {
   if (d.topple || d.broken) {
     fall(s, dt)
     d.hookV -= 9.81 * dt
-    s.hook.y = max(p.wind ? 8.6 : 4.1, s.hook.y + d.hookV * dt)
+    const floor = p.wind ? 8.6 : 4.1
+    const falling = s.hook.y > floor
+    s.hook.y = max(floor, s.hook.y + d.hookV * dt)
+    if (falling && s.hook.y === floor && !d.hookLanded) {
+      d.hookLanded = true
+      cue(s, 'metal', -d.hookV, p.rigMass, s.hook)
+    }
     const dx = s.head.x - s.hook.x,
       dz = s.head.z - s.hook.z,
       dy = s.head.y - s.hook.y
@@ -164,7 +178,7 @@ export function damageStep(s, dt) {
     d.leanRate += dt * (0.063 + 0.13 * sin(d.lean))
     d.lean = min(1.4, d.lean + d.leanRate * dt)
     if (d.lean === 1.4) {
-      impact(s, 'chassis', d.leanRate * p.hub, 96000)
+      impact(s, 'chassis', d.leanRate * p.hub, 96000, s.goal, 'mast')
       d.at = s.incidentTime
     }
   }
@@ -180,6 +194,8 @@ export function damageStep(s, dt) {
     let surface = !p.wind && steelHit(s, q)
     const against = p.wind && bladeContact(s, q)
     if ((surface && last.y < surface[4] + 0.449) || (against && against !== 'Blade ground contact')) {
+      const sideSpeed = hypot(d.vx, d.vz, d.twist * (p.wind ? p.length * 0.54 : 4))
+      if (sideSpeed > 0.32) cue(s, p.wind ? 'blade' : 'girder', sideSpeed, s.mass - p.rigMass, q)
       q.x = last.x
       q.z = last.z
       p.yaw = yaw
@@ -232,7 +248,7 @@ export function damageStep(s, dt) {
               ? 'The girder deformed the receiving steel.'
               : 'Impact bent the girder.'
       }
-      impact(s, 'metal', speed, s.mass - p.rigMass)
+      impact(s, p.wind ? 'blade' : 'girder', speed, s.mass - p.rigMass, q)
       d.vy *= -0.067
       d.vx *= 0.21
       d.vz *= 0.21

@@ -142,6 +142,28 @@ export function testShape(s, p, w, d, yaw = s.yaw, y = 0, thickness = null) {
   }
   for (const o of objects(s)) {
     if (y > (o.h ?? 9)) continue
+    if (o.members) {
+      if (
+        abs(p.x - o.x) > o.w * 0.5 + 1.08 + (c * w + a * d) * 0.5 ||
+        abs(p.z - o.z) > o.d * 0.5 + 0.3 + (a * w + c * d) * 0.5
+      )
+        continue
+      const top = y + (thickness ?? (p === s.source ? 1.06 : s.physical.roof || 2.37))
+      for (const part of o.members) {
+        if (y >= part.h - 0.00001 || top <= part.bottom + 0.00001) continue
+        if (
+          !part.yaw &&
+          (abs(p.x - part.x) > (part.w + c * w + a * d) * 0.5 ||
+            abs(p.z - part.z) > (part.d + a * w + c * d) * 0.5)
+        )
+          continue
+        const hit = sat(p, w, d, part, yaw)
+        if (!hit) continue
+        s.contact = { ...hit, object: o, member: part, p, top, bottom: y }
+        return true
+      }
+      continue
+    }
     if (
       !o.yaw &&
       (abs(p.x - o.x) > (o.w + c * w + a * d) * 0.5 || abs(p.z - o.z) > (o.d + c * d + a * w) * 0.5)
@@ -209,16 +231,14 @@ export function plantContact(s) {
   const yaw = s.yaw + (m.drive === 'articulated' ? s.steer * 0.76 : 0)
   return testShape(s, tool, width, m.kind === 'tipper' ? 0.3 : 0.54, yaw, max(0, tool.y - 0.04))
 }
-import { impact as soundImpact } from './impacts.js'
+import { impact as soundImpact, contactMaterial, cue } from './impacts.js'
 export function recordHit(s, velocity, mass, part) {
   if (velocity < 0.18 || s.hitCooldown > 0) return
-  if (velocity > 0.5 && part !== 'Dropped load' && !s.fallStrike)
-    soundImpact(
-      s,
-      part.includes('Pallet') ? 'pallet' : part === 'Cross traffic' ? 'chassis' : 'metal',
-      velocity,
-      mass,
-    )
+  if (part !== 'Dropped load' && !s.fallStrike) {
+    const material = part === 'Hard landing' ? 'cargo' : contactMaterial(part)
+    if (velocity > 0.5) soundImpact(s, material, velocity, mass, s.contact?.p)
+    else cue(s, material, velocity, mass, s.contact?.p)
+  }
   const energy = (0.5 * mass * velocity * velocity) / 1000
   s.contacts++
   s.impactEnergy += energy
@@ -326,7 +346,7 @@ export function driveImpact(s, hit) {
       s.slideSideV -= du * 0.63
     }
     if (m.kind === 'mixer') s.slumpV -= du * 0.39
-    recordHit(s, v, eff, h.object.tag || hit.split(' ·')[0])
+    recordHit(s, v, eff, h.member?.tag || h.object.tag || hit.split(' ·')[0])
     if (s.strike) {
       s.strike.component = h.part || 'Chassis'
       s.strike.force = impulse / duration / 1000

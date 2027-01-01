@@ -169,7 +169,7 @@ export function rocking(s, dt, incident, loseLoad) {
       // secondary bounces, but do not repeatedly hit the floor while at rest.
       const speed = max(0, s.tipVelocity) * Math.sqrt(inertia)
       if (speed > 0.27) {
-        impact(s, 'chassis', speed, s.profile.kg)
+        impact(s, 'chassis', speed, s.profile.kg, s, s.fallStrike ? 'chassis' : 'rollover')
         s.landTime ??= s.incidentTime
       }
       s.tipAngle = limit

@@ -1,6 +1,7 @@
 // Pallet frame has +X to the right and -Z through the channels. The render
 // datum is the centre of the bottom, not the centre of mass. Distances in m.
 import { sat } from './contact.js'
+import { cue } from './impacts.js'
 import { beginCrash } from './impact-world.js'
 const { abs, min, max, cos, sin, hypot, sqrt, sign } = Math
 const g = 9.81,
@@ -227,6 +228,11 @@ export function rotatePallet(s, b, p, dt, ground) {
     dz = -shift(oldPitch, s.boxPitch, radius)
   p.x += cos(p.yaw) * dx + sin(p.yaw) * dz
   p.z += cos(p.yaw) * dz - sin(p.yaw) * dx
+  if (
+    onFloor &&
+    ((abs(oldPitch) < limit && abs(s.boxPitch) >= limit) || (abs(oldRoll) < limit && abs(s.boxRoll) >= limit))
+  )
+    cue(s, 'pallet', hypot(b.pitch, b.roll) * 0.98, s.mass, p)
   if (abs(s.boxPitch) >= limit) b.pitch = 0
   if (abs(s.boxRoll) >= limit) b.roll = 0
   if (b.edge && !b.pitch && !b.roll) b.edge = null

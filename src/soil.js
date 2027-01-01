@@ -1,3 +1,4 @@
+import { cue } from './impacts.js'
 import { attachment } from './heavy-kinematics.js'
 // Height and cell spacing are metres. Each cut transfers cubic metres from the
 // terrain into the bucket. Surface relaxation exchanges volume between neighbours.
@@ -277,6 +278,13 @@ function settleBin(b, dt) {
   b.binFrame = (b.binFrame || 0) + 1
 }
 function land(s, b, q, receiver) {
+  cue(
+    s,
+    receiver && s.hopper ? 'skip' : b.sand ? 'sand' : 'soil',
+    abs(q.vy),
+    q.volume * (b.sand ? 1590 : 1820),
+    q,
+  )
   if (receiver && !s.event) {
     if (s.hopper) fillBin(s, b, q)
     b.delivered += q.volume

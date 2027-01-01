@@ -5,7 +5,7 @@ export { projectWind }
 import { startDamage, damageStep, roofContact } from './crane-contact.js'
 import { padFit, supportHeight, gripStep, carriedBlade } from './blade-grip.js'
 import { bladeContact, rigContact } from './project-clearance.js'
-import { impact } from './impacts.js'
+import { impact, cue, contactMaterial } from './impacts.js'
 const { abs, cos, sin, hypot, min, max, PI, atan2, exp } = Math
 export const degree = PI / 180
 const limit = (x, a, b) => max(a, min(x, b))
@@ -173,7 +173,7 @@ export function initInstallation(s, settings) {
   s.extension = wind ? 132 : range(p.load)
   s.boom = wind ? Math.acos((range(p.load) - 2.5) / 132) : 0
   s.head = projectHead(s)
-  s.hook = { ...p.load, y: p.load.y + p.rigHeight + (s.loaded ? 0 : 1.7) }
+  s.hook = { ...p.load, y: p.load.y + p.rigHeight + (s.loaded ? 0 : wind ? 2.34 : 1.7) }
   s.vx =
     s.vz =
     s.swing =
@@ -275,7 +275,7 @@ function updateAim(s) {
       ? !p.opening &&
         !p.held &&
         !p.clamp &&
-        p.hookError < 0.35 &&
+        p.hookError + 0.68 * p.speed < 0.32 &&
         abs(p.yGap) < 0.16 &&
         abs(p.fit.angle) < 0.045 &&
         min(p.fit.left, p.fit.right) > 0.69
@@ -371,7 +371,7 @@ function swing(s, dt, old, payout, bottom) {
     q.y += s.vy * dt
   }
   if (q.y <= bottom) {
-    if (s.vy < -0.45) impact(s, 'metal', -s.vy, mass)
+    if (s.vy < -0.45) impact(s, 'metal', -s.vy, mass, q, s.loaded ? (p.wind ? 'blade' : 'girder') : 'metal')
     q.y = bottom
     s.vy = max(0, s.vy)
     // The spreader hangs above its flexible shackle tails. During a
@@ -589,7 +589,7 @@ function drive(s, k, dt, axis) {
       if (!roofContact(s, work)) {
         strike = ''
         p.turn = 0
-        if (abs(incoming) > 0.02) impact(s, 'metal', abs(incoming) * 2.67, s.mass - p.rigMass)
+        if (abs(incoming) > 0.02) impact(s, 'metal', abs(incoming) * 2.67, s.mass - p.rigMass, work, 'girder')
         if (s.helper) s.warn('Girder against stop · Hoist clear before turning')
       }
     }
@@ -612,7 +612,9 @@ function drive(s, k, dt, axis) {
     s.rope = old
     Object.assign(s.hook, { x: bx, y: by, z: bz })
     s.swing = previousSwing
-    if (!s.helper) {
+    const interrupted = p.wind && p.struck === 'Blade'
+    const speed = hypot(s.vx, s.vy, s.vz, s.lineV, p.turn * 5.95)
+    if (!s.helper && (!interrupted || speed > 1.36)) {
       failure(
         s,
         strike,
@@ -620,6 +622,8 @@ function drive(s, k, dt, axis) {
       )
       return
     }
+    const contactSpeed = speed
+    if (contactSpeed > 0.11) cue(s, contactMaterial(strike), contactSpeed, p.rigMass, s.hook)
     s.warn(strike.replace(' strike', '') + ' · Raise or move away', true)
     p.turn = p.rollRate = 0
     s.vx = s.vz = s.vy = s.slewV = s.extV = s.boomV = s.lineV = p.instant = 0
@@ -664,13 +668,31 @@ export function tickInstallation(s, dt, k) {
     return
   }
   if (s.phase === 1) {
-    if (p.wind) gripStep(s, dt, G)
-    else if (G && !p.held) {
+    if (p.wind) {
+      const clamp = p.clamp
+      gripStep(s, dt, G)
+      // Jaws sweep through space even with the hoist and crane fully braked.
+      if (p.clamp !== clamp && !s.loaded) {
+        const hit = rigContact(s)
+        if (hit) {
+          const closing = p.clamp > clamp
+          p.clamp = clamp
+          p.held = p.guided = false
+          p.pendingGrip = 0
+          cue(s, 'clamp', 0.38, 860, s.hook)
+          if (!closing) p.opening = false
+          s.warn(
+            closing ? 'Jaw obstructed · Open and reposition' : 'Jaw obstructed · Move clear before opening',
+            true,
+          )
+        }
+      }
+    } else if (G && !p.held) {
       if (p.onPick) {
         p.held = true
         p.anchor = { ...s.hook }
         s.alertEnd = 0
-        impact(s, 'metal', 0.65, 1200)
+        impact(s, 'metal', 0.65, 1200, s.hook, 'rig')
       } else
         s.warn(
           p.hookError > 0.21
@@ -695,7 +717,7 @@ export function tickInstallation(s, dt, k) {
         s.loaded = true
         s.fill = 1
         p.held = false
-        impact(s, 'metal', 0.54, 860)
+        impact(s, 'metal', 0.54, 860, s.hook, 'pin')
       }
     }
   } else if (s.phase === 2 || s.phase === 3) {
@@ -717,6 +739,7 @@ export function tickInstallation(s, dt, k) {
       p.yaw = p.startYaw
       p.roll = p.startRoll
       p.grip = null
+      cue(s, 'unrig', 0.53, p.rigMass, s.hook)
       p.list = 0
       p.opening = true
       p.releaseArmed = false
@@ -727,7 +750,7 @@ export function tickInstallation(s, dt, k) {
       s.slewV = s.extV = s.boomV = p.turn = p.rollRate = s.lineV = 0
       p.before = { ...p.load, hook: { ...s.hook }, yaw: p.yaw, roll: p.roll }
       p.seat = 0
-      impact(s, 'metal', 0.44, 510)
+      impact(s, 'metal', 0.44, 510, p.load, 'clamp')
     } else if (k.KeyG && (p.releaseArmed || !p.wind)) {
       if (!s.helper && p.load.y > s.source.y + 0.28) {
         p.releaseHeld += dt
@@ -775,7 +798,7 @@ export function tickInstallation(s, dt, k) {
       s.loaded = false
       s.fill = 0
       p.done.push({ ...s.goal })
-      impact(s, 'metal', 0.65, 970)
+      impact(s, 'metal', 0.65, 970, s.hook, 'unrig')
     }
   } else if (s.phase === 7 && s.hook.y >= s.goal.y + p.rigHeight + 3.1) {
     if (++p.index === p.bays.length || p.practice) s.complete()

@@ -699,6 +699,16 @@ dialog .square {
   border-bottom: 1px solid var(--edge);
   font-size: 14px;
 }
+#volume {
+  width: min(45%, 240px);
+  height: 30px;
+  cursor: pointer;
+}
+#levelValue {
+  margin: 0 10px 0 auto;
+  color: var(--yellow);
+  font-variant-numeric: tabular-nums;
+}
 .guide:last-child {
   border: 0;
 }

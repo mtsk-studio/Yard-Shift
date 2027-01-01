@@ -11,14 +11,23 @@ export function updateRacks(s) {
   s.racks.forEach((r, i) => {
     const base = r.rest
     const [angle, age, crush] = s.rackReplay?.[i] || [r.angle, r.age, r.crush]
-    if (base.last === angle || (!angle && !base.last)) return
+    if (base.stand) {
+      if (base.root) {
+        base.root.rotation.x = -angle
+        base.root.position.y = abs(sin(angle)) * base.half
+        base.root.scale.y = 1 - crush * 0.47
+      }
+      return
+    }
+    if ((base.last === angle && base.lastCrush === crush) || (!angle && !base.last)) return
+    base.lastCrush = crush
     base.last = angle
     const x = base.x
     spin
       .makeRotationZ(-angle)
       .multiply(offset.makeScale(1, 1 - crush * 0.47, 1))
       .multiply(offset.makeTranslation(-x, 0, 0))
-    spin.premultiply(offset.makeTranslation(x, abs(sin(angle)) * 1.24, 0))
+    spin.premultiply(offset.makeTranslation(x, abs(sin(angle)) * (base.half || 1.24), 0))
     let prev
     for (const slot of base.slots) {
       const { mesh, matrix, idx, load: p } = slot

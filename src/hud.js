@@ -216,7 +216,7 @@ export function setup(s, opt) {
       ? 'Challenge ' + two(s.job.task.index + 1)
       : s.job
         ? 'Shift ' + two(s.job.i + 1)
-        : 'Practice ' + two(s.level + 1)
+        : 'Practice ' + two(s.bay ? (s.bay.reverse ? 9 : 8) : s.level + 1)
   $('#segments').innerHTML = '<i></i>'.repeat(
     s.steps.length - (s.project?.wind ? 1 : 0) + (s.job?.gates.length || 0) + (s.job?.park ? 1 : 0),
   )

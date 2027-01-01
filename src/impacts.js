@@ -1,10 +1,46 @@
+// Sound events have a separate clock from rendering. Preserve simultaneous
+// contacts across 120 Hz substeps, including for silent runs and motion review.
+// These records never apply a force, modify a score or delay a debrief.
+export function cue(s, kind, speed, mass, point) {
+  if (!(speed > 0 && mass > 0) || !Number.isFinite(speed * mass)) return
+  if (kind === 'cargo') {
+    if (['brutus', 'tundra', 'summit', 'bridge'].includes(s.m.id)) kind = 'coil'
+    else if (['spire', 'vertex', 'kestrel', 'portal'].includes(s.m.id)) kind = 'pipe'
+    else if (s.m.rig === 'tandem') kind = 'girder'
+  }
+  const time = s.time,
+    energy = 0.5 * mass * speed ** 2
+  const recent = (s.lastCue ??= {})
+  const prior = recent[kind]
+  const hold =
+    kind === 'carton' ? 0.069 : kind === 'soil' || kind === 'sand' || kind === 'skip' ? 0.115 : 0.16
+  if (prior && time - prior.time < hold && energy < prior.energy * 2.2) return
+  const event = { kind, speed, energy, mass, time, x: point?.x, z: point?.z }
+  recent[kind] = event
+  const log = (s.cues ??= [])
+  if (log.length >= 192) log.splice(0, 32)
+  log.push(event)
+}
+
+export function contactMaterial(part) {
+  if (/pallet|timber|wood|tree|pine/i.test(part)) return 'pallet'
+  if (/cross traffic|truck|chassis|vehicle/i.test(part)) return 'chassis'
+  if (/concrete|curb|wall|barrier|foundation|kerb/i.test(part)) return 'masonry'
+  if (/blade/i.test(part)) return 'blade'
+  if (/girder|beam|steelwork/i.test(part)) return 'girder'
+  if (/rack|fence|container|door|rail|gate|guard|basket|platform/i.test(part)) return 'sheet'
+  if (/cable|sling|rope/i.test(part)) return 'chain'
+  return 'metal'
+}
+
 // Keep the contact time and energy in the fixed-step loop. Multiple contacts
 // can occur between two frames, so allow the load and chassis to sound separately.
-export function impact(s, kind, speed, mass) {
+export function impact(s, kind, speed, mass, point, material = kind) {
   if (speed < 0.27 || !(mass > 0)) return
   const energy = 0.5 * mass * speed ** 2
   const last = s.impacts?.[kind]
   if (last && s.time - last.time < 0.14 && energy < last.energy * 1.6) return
+  cue(s, material, speed, mass, point)
   const strike = { time: s.time, energy, kind, mass }
   if (kind === 'chassis') s.chassisEnergy = Math.max(s.chassisEnergy || 0, energy / 1000)
   ;(s.impacts ??= {})[kind] = strike

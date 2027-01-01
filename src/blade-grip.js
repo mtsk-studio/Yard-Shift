@@ -131,7 +131,7 @@ export function gripStep(s, dt, press) {
   const strength =
     (1.75 * (0.77 * min(fit.left, fit.right) + 0.23 * max(fit.left, fit.right))) /
     (1 + abs(fit.along) / 2.9 + abs(fit.across) * 0.6 + speed * 0.48)
-  impact(s, 'metal', 0.48 + min(1, speed), 860)
+  impact(s, 'clamp', 0.48 + min(1, speed), 860, s.hook)
   if (!strength) {
     s.warn('Jaws closed empty · Open to try again')
     return
@@ -152,7 +152,7 @@ function begin(s) {
   p.anchor = { ...s.hook, angle: p.rigYaw }
   p.turn = 0
   s.alertEnd = 0
-  impact(s, 'metal', 0.38, 1200)
+  impact(s, 'pin', 0.38, 1200, s.hook)
 }
 
 export function carriedBlade(s, dt) {

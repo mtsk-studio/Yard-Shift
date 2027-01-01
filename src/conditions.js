@@ -1,3 +1,4 @@
+import { cue } from './impacts.js'
 import { lifts } from './lifts.js'
 import { behaviour } from './response.js'
 // Contact and weather state shared by simulation, instruments and visual effects.
@@ -109,8 +110,10 @@ export function outside(s, dt) {
     1,
   )
   if (s.clay) s.surface = s.clay.sand ? 'Loose sand' : 'Wet clay'
-  if (old !== s.surface && abs(s.speed) > 0.1)
+  if (old !== s.surface && abs(s.speed) > 0.1) {
     s.bounceV += Math.min(0.117, 0.046 * abs(s.speed)) * (steel ? 1 : -0.55)
+    if (steel || old === 'steel') cue(s, 'sheet', abs(s.speed) * 0.13, s.profile.kg * 0.21, s)
+  }
 }
 export function junction(s, dt, k) {
   if (!s.m.pivot && k.KeyB) s.hornTime = 0.19
@@ -277,6 +280,7 @@ function stepCones(s, dt) {
       if (!a.struck) {
         a.struck = true
         s.coneCount++
+        cue(s, 'cone', speed, 5, a)
         s.impact = 0.55
         s.warn('Cone contact · Check your clearance', true)
         a.spin = 1.6 + speed
@@ -291,6 +295,7 @@ function stepCones(s, dt) {
       a.spin += sin(a.tilt) * dt * 26
       a.tilt += a.spin * dt
       if (a.tilt > 1.46) {
+        if (a.spin > 2.2) cue(s, 'cone', a.spin * 0.4, 3, a)
         a.tilt = 1.46
         a.spin = -a.spin * 0.16
       }

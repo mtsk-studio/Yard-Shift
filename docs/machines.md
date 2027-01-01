@@ -4,9 +4,20 @@
 
 All figures describe the simulation. Never use them to select equipment, plan a lift or set real operating limits.
 
+## Rack practice
+
+Under **Practice**, 13 lift trucks offer two rack exercises. The low-lift pallet truck cannot reach these shelves.
+
+| Exercise | What to do |
+| --- | --- |
+| [08 · Right-angle putaway](https://mtsk-studio.github.io/Yard-Shift/#titan/26) | Carry low, turn right and square up to the single bay. Stop before raising the load to clear the 0.96 m shelf. |
+| [09 · Reverse out and slot](https://mtsk-studio.github.io/Yard-Shift/#titan/27) | Check behind, reverse at least 2.4 m and turn left. Centre the load beside the occupied bay on the 1.21 m shelf. |
+
+Set the pallet down level, reverse until both forks are clear, then lower them. **Helper** blocks lifting against a beam. With it off, sustained pressure can damage a rack or bring it down.
+
 ## Full shifts
 
-Choose one of the 48 machines with **Full shifts** and pick a job. The 388 shifts sit alongside 232 short practice drills. Open the site map for an overview. Amber marks the current target. The line between targets is a guide, so you can swing wide, reverse and reposition.
+Choose one of the 48 machines with **Full shifts** and pick a job. The 388 shifts sit alongside 258 practice drills. Open the site map for an overview. Amber marks the current target. The line between targets is a guide, so you can swing wide, reverse and reposition.
 
 | Job | How to finish |
 | --- | --- |
@@ -42,7 +53,7 @@ For real equipment, consult the relevant guidance on [excavator movement and vis
 
 ## Controls
 
-Press **V** or tap the speaker for machine and impact sounds. After an incident, the camera stays on the machine as it settles. The report opens after the pause.
+Press **V** or tap the speaker to mute or restore sound. Use **Settings → Sound level** to set the level. Machine sounds follow movement and load. Impacts and falling debris use the contact material and speed. After an incident, the camera stays on the machine as it settles. The report opens after the pause.
 
 | Action | Input |
 | --- | --- |

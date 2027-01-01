@@ -167,6 +167,7 @@ function loseLoad(s, reason) {
   }
   s.loaded = false
   s.fill = 0
+  cue(s, 'slip', max(0.77, hypot(s.loose.vx, s.loose.vz)), s.mass, s.loose)
   if (!s.event && s.m.heel) s.rollout = { v: s.speed, side: s.lateralSpeed || 0, yaw: s.turn }
   if (!s.event)
     incident(
@@ -187,6 +188,7 @@ export function incident(s, title, reason) {
     weight: s.payload,
     at: s.clock,
   }
+  if (title === 'Platform overload' || title === 'Unequal hoists') cue(s, 'strain', 1.7, s.profile.kg)
   s.incidentTime = 0
   s.stillTime = 0
   s.done = false
@@ -209,7 +211,7 @@ function looseStep(s, dt) {
   }
   const contactHeight = 0.6 * abs(sin(s.boxRoll) * cos(s.boxPitch)) + 0.585 * abs(sin(s.boxPitch))
   if (a.y <= contactHeight) {
-    if (a.vy < -0.65) impact(s, 'pallet', -a.vy, s.mass)
+    if (a.vy < -0.65) impact(s, 'pallet', -a.vy, s.mass, a)
     if (-a.vy > 1.15) {
       a.pitch *= 0.22
       a.roll *= 0.22
@@ -276,7 +278,7 @@ function grip(s, dt, lat) {
   )
     loseLoad(s, 'Pallet lost')
 }
-import { impact } from './impacts.js'
+import { impact, cue } from './impacts.js'
 import { rocking, slideOut } from './overturn.js'
 const tipStep = (s, dt) => rocking(s, dt, incident, loseLoad)
 export function aftermath(s, dt) {
@@ -297,7 +299,10 @@ export function aftermath(s, dt) {
     const floor = s.loaded ? 1.9 : 0
     s.vy -= dt * 9.81
     s.hook.y = max(floor, s.hook.y + s.vy * dt)
-    if (s.hook.y === floor) s.vy = 0
+    if (s.hook.y === floor) {
+      if (s.vy < -0.55) cue(s, s.loaded ? 'cargo' : 'metal', -s.vy, s.loaded ? s.mass : 90, s.hook)
+      s.vy = 0
+    }
     const dx = s.hook.x - s.head.x,
       dz = s.hook.z - s.head.z,
       dy = s.hook.y - s.head.y

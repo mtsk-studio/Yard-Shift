@@ -1,9 +1,10 @@
 import { ridgeDrop, ridgeStep, padLanded } from './ridge-pad.js'
-import { impact as soundImpact } from './impacts.js'
+import { impact as soundImpact, cue } from './impacts.js'
 import { palletContact, rotatePallet, overEdge } from './pallet.js'
 // Local forward is -Z. Forces in N, mass in kg, distances in metres.
 import { incident } from './balance.js'
-import { recordHit, testShape } from './contact.js'
+import { deckPoint, forkBearing } from './racking.js'
+import { recordHit, testShape, sat } from './contact.js'
 const { sin, cos, abs, min, max, hypot, sqrt, exp } = Math
 const clamp = (x, l, h) => min(h, max(l, x))
 
@@ -20,14 +21,57 @@ export function prepareIncidents(s) {
       damage: 0,
       sign: 1,
       age: 0,
-      mass: 1110 + (o.count || 45) * 245,
+      mass: o.stand ? 470 + o.count * 570 : 1110 + (o.count || 45) * 245,
+      pry: 0,
       crush: 0,
     }
     s.racks.push(rack)
+    if (o.stand) s.shelfRack = rack
     return rack
   })
   s.boxRoll = s.boxPitch = s.breakage = s.freeVx = s.freeVz = s.spin = s.riskTime = 0
   s.drop = null
+}
+// Approximate force balance at the anchor line. The loaded row is braced
+// in four spans. An underside strike loads the nearest span, not all four
+// uniformly. Prying depends on available hydraulic force, bearing length,
+// prior damage and time under pressure. A light tap never launches a rack.
+export function pressRack(s, h, dt) {
+  const r = h.object,
+    beam = h.member
+  if (!r?.rest || !beam?.pry || r.failed || !h.part?.endsWith('tine')) return false
+  if (h.top - beam.bottom > 0.018 || h.top < beam.bottom - 1e-4) return false
+  if (s.helper) {
+    s.warn('Beam above forks · Lower and reverse clear')
+    return true
+  }
+  const bearing = forkBearing(s, beam, sat)
+  const lever = (s.m.heel + 0.6) / (s.depth + 0.6)
+  const force = max(0, s.m.capacity * s.physical.relief * min(1, lever) - s.payload) * bearing * 9.81
+  const supported = r.stand ? r.mass : r.mass * 0.25
+  const resistance = 9.81 * (supported * 0.5 + (r.stand ? 425 : 600) * (1 - r.damage))
+  if (s.time - (r.lastPry ?? -1) > 0.12) cue(s, 'sheet', max(0.38, abs(s.liftV)), s.m.capacity * 0.4, h.p)
+  r.lastPry = s.time
+  r.sign = r.stand ? Math.sign(deckPoint(s, s).z || 1) : Math.sign(r.x - s.x || 1)
+  r.pry += dt * clamp(force / resistance - 0.96, 0, 1.85) * 1.5
+  r.damage = max(r.damage, min(0.99, r.pry * 0.48))
+  if (r.pry > 0.32 && !r.straining) {
+    r.straining = true
+    cue(s, 'strain', 1.8, s.m.capacity, h.p)
+  }
+  if (r.pry >= 1) {
+    r.failed = true
+    r.omega = r.sign * (0.25 + min(0.51, (force / (supported * 9.81)) * 0.21))
+    s.rackFailure = r
+    cue(s, 'buckle', 1.25, r.mass, h.p)
+    incident(
+      s,
+      'Rack uplift',
+      'The forks lifted against the rack from below. The rising force overcame the frame’s support. Keep forks clear of beams and report rack damage.',
+    )
+  } else
+    s.warn(force > resistance ? 'Rack under lift pressure · Lower now' : 'Lift blocked by rack · Lower forks')
+  return true
 }
 export function hitRack(s, h, v, eff) {
   const rack = h.object
@@ -41,13 +85,18 @@ export function hitRack(s, h, v, eff) {
   const fraction = (side ? 0.78 : 0.46) * (0.72 + 0.39 * height)
   const threshold = 3200 + 0.34 * rack.mass
   rack.energy += energy * fraction
-  rack.damage = clamp(rack.energy / threshold, 0, 1)
-  rack.sign = side ? -Math.sign(h.nx) : Math.sign(rack.x - h.p.x) || 1
+  rack.damage = max(rack.damage, clamp(rack.energy / threshold, 0, 1))
+  rack.sign = rack.stand
+    ? Math.sign(deckPoint(s, s).z || 1)
+    : side
+      ? -Math.sign(h.nx)
+      : Math.sign(rack.x - h.p.x) || 1
   rack.omega += (rack.sign * eff * v * height) / (rack.mass * 18)
   if (rack.damage >= 1) {
     rack.failed = true
     rack.omega += rack.sign * (0.24 + min(1.1, sqrt(energy / (rack.mass * 8))))
     s.rackFailure = rack
+    cue(s, 'buckle', v, eff, rack)
     incident(
       s,
       'Rack collapse',
@@ -68,17 +117,23 @@ export function racksStep(s, dt) {
       r.angle += dt * r.omega
       const limit = 1.365
       if (abs(r.angle) > limit) {
-        if (abs(r.omega) > 0.12) soundImpact(s, 'rack', abs(r.omega) * 2.8, r.mass)
+        if (abs(r.omega) > 0.12) {
+          soundImpact(s, 'rack', abs(r.omega) * 2.8, r.mass, r, r.landed ? 'rebound' : 'rack')
+          r.landed = true
+        }
         r.angle = limit * r.sign
         r.omega *= -0.115
       }
-      r.crush = min(0.92, r.age * 0.48)
+      r.crush = min(r.stand ? 0.29 : 0.92, r.age * 0.48)
+      if (r.stand) continue
       const width = abs(sin(r.angle)) * 4.7
       r.x = r.rest.x + width * r.sign * 0.5
       r.w = r.rest.w + width
       r.h = 7.75 * (1 - r.crush * 0.68) * cos(r.angle) + 0.45
     } else {
-      r.omega += dt * (28 * (r.damage * 0.035 * r.sign - r.angle) - 4.1 * r.omega)
+      if (s.time - (r.lastPry ?? -1) > 0.08) r.pry = max(0, r.pry - dt * 0.74)
+      const elastic = r.pry ? min(0.012, 0.012 * r.pry) : 0
+      r.omega += dt * (28 * ((r.damage * 0.005 + elastic) * r.sign - r.angle) - 4.1 * r.omega)
       r.angle += dt * r.omega
     }
   }
@@ -136,6 +191,8 @@ function startDrop(s, rx, rz, title, reason) {
     pitch: -Math.sign(rz) * min(4.6, 1.4 + abs(rz) * 7),
     floor: s.source.y >= s.shelf - 0.04 && s.near ? s.shelf : 0,
   }
+  if (s.m.pivot && title !== 'Hoist failure') cue(s, 'unrig', 0.86, 900, s.hook)
+  else if (s.m.heel) cue(s, 'slip', max(0.77, abs(v)), s.mass, s.source)
   s.loaded = false
   s.fill = 0
   incident(s, title, reason)
@@ -148,6 +205,10 @@ export function fallStep(s, dt) {
   const inWater = s.m.rig === 'float' && !s.berths.some((q) => abs(q.x - p.x) < 3.1 && abs(q.z - p.z) < 2.84)
   const ground = inWater ? -3.4 : b.floor || 0
   if (inWater && p.y < -0.41) {
+    if (!b.splashed) {
+      cue(s, 'splash', max(0.5, -b.y), s.mass, p)
+      b.splashed = true
+    }
     b.y *= exp(-dt * 5.2)
     b.x *= exp(-dt * 2)
     b.z *= exp(-dt * 2)
@@ -166,7 +227,7 @@ export function fallStep(s, dt) {
   if (p.y <= ground + corner) {
     const impact = abs(b.y)
     p.y = ground + corner
-    if (impact > 0.65 && !inWater) soundImpact(s, 'pallet', impact, s.mass)
+    if (impact > 0.65 && !inWater) soundImpact(s, s.m.pivot ? 'cargo' : 'pallet', impact, s.mass, p)
     if (impact > 1.1) recordHit(s, impact, s.mass, 'Dropped load')
     b.y = max(0, -b.y * 0.105)
     b.x *= exp(-dt * 4.3)
@@ -190,10 +251,12 @@ export function freePallet(s, dt, dir, landing, prev) {
   const mid = truck ? -14.42 : s.goal.z,
     halfX = truck ? 1.265 : 1.445,
     halfZ = truck ? 3.95 : 0.57
-  const over = (pos, margin) =>
-    s.shelf && abs(pos.x - s.goal.x) < halfX + margin && abs(pos.z - mid) < halfZ + margin
+  const over = (pos, margin) => {
+    const a = deckPoint(s, pos)
+    return s.shelf && abs(a.x) < halfX + margin && abs(truck ? pos.z - mid : a.z) < halfZ + margin
+  }
   landing = over(p, 0.566) ? s.shelf : 0
-  if (!s.loaded && over(s.fork, 0.53) && s.fork.y < s.shelf + 0.065 && s.fork.y > s.shelf - 0.05) {
+  if (!s.loaded && over(s.fork, 0.53) && s.fork.y < s.shelf + 0.065 && s.fork.y > s.shelf) {
     s.height += s.shelf + 0.065 - s.fork.y
     s.liftV = 0
     s.updateFork()
@@ -288,9 +351,10 @@ export function freePallet(s, dt, dir, landing, prev) {
     if (s.fork.y <= landing + 0.127 && dir < 0) {
       const cx = p.x + cos(p.yaw) * s.bias * 0.376 - s.goal.x,
         cz = p.z - sin(p.yaw) * s.bias * 0.376 - mid
-      if (landing && (abs(cx) > halfX || abs(cz) > halfZ)) {
-        const side = cx - clamp(cx, -halfX, halfX),
-          front = cz - clamp(cz, -halfZ, halfZ)
+      if (s.bay && landing && !s.near) s.warn('Off centre · Re-lift and square the pallet to B')
+      if (landing && (abs(s.bay ? cz : cx) > halfX || abs(s.bay ? cx : cz) > halfZ)) {
+        const side = cx - clamp(cx, -(s.bay ? halfZ : halfX), s.bay ? halfZ : halfX),
+          front = cz - clamp(cz, -(s.bay ? halfX : halfZ), s.bay ? halfX : halfZ)
         startDrop(
           s,
           side,
@@ -339,6 +403,7 @@ export function freeCrane(s, dt, k, bottom) {
       s.drop.z = s.vz
       if (s.platform) ridgeDrop(s)
       s.lineBroken = true
+      cue(s, 'cable', 2.3, s.mass, p)
       return
     }
   }

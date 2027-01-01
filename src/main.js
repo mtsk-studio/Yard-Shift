@@ -1,6 +1,7 @@
 import { climates as skies, skyName, station } from './crane-stations.js'
 import { projectLab, projectReport } from './project-ui.js'
 import { fastTransit } from './installation.js'
+import { rackCount } from './racking.js'
 import { challengeStart, weather as challengeWeather } from './challenges.js'
 import { jobStart, climates } from './jobs.js'
 import { review } from './review.js'
@@ -30,6 +31,7 @@ const opt = {
   markers: true,
   map: true,
   sound: true,
+  volume: 82,
   touch: false,
   analogue: false,
   pad: false,
@@ -45,6 +47,7 @@ try {
   Object.assign(opt, JSON.parse(localStorage.yardshiftPrefs || '{}'))
   record = JSON.parse(localStorage.yardshiftLog || '{}')
 } catch {}
+opt.volume = Number.isFinite(opt.volume) ? clamp(opt.volume, 0, 100) : 82
 const persist = () => {
   try {
     localStorage.yardshiftPrefs = JSON.stringify(opt)
@@ -106,6 +109,7 @@ function failure(e) {
   $('#loading button').onclick = () => location.reload()
 }
 async function start(m, level = 0, lab = null, guided = false) {
+  fx.set(false, s, keys)
   if (guided) {
     opt.helper = true
     persist()
@@ -148,7 +152,8 @@ modal.addEventListener(
 function show(title, html, wide = false, sub = 'Yard Shift') {
   pressedInDialog = false
   clearKeys()
-  fx.set(false, s, keys)
+  if (s?.done && !s.event && !modal.open) fx.finish()
+  else fx.set(false, s, keys)
   modal.className = wide ? 'wide' : ''
   modal.innerHTML = `<div class="spread"><div><div class="eyebrow">${sub}</div><h2 id="dialogTitle">${title}</h2></div><button class="close" title="Close" aria-label="Close">${icon('X')}</button></div>${html}`
   if (!modal.open) modal.showModal()
@@ -239,10 +244,12 @@ function choose(m) {
   const first = jobStart(m),
     menuItems = drills(m),
     expert = first + challengeStart(m)
-  const modeFor = (i) => (i < first ? 'base' : i < expert ? 'shift' : 'challenge')
+  const extra = rackCount(m),
+    lastJob = menuItems.length - extra
+  const modeFor = (i) => (i < first || i >= lastJob ? 'base' : i < expert ? 'shift' : 'challenge')
   const heading = (i) =>
-    i < first
-      ? (m.project ? 'Project ' : 'Practice ') + two(i + 1)
+    i < first || i >= lastJob
+      ? (m.project ? 'Project ' : 'Practice ') + two(i >= lastJob ? first + i - lastJob + 1 : i + 1)
       : i >= expert
         ? 'Challenge ' + two(i - expert + 1) + ' · ' + challengeWeather[i - expert]
         : 'Shift ' +
@@ -274,9 +281,9 @@ function choose(m) {
     m.name,
     `<p>${m.desc} · ${m.project ? 'Heavy lift projects' : m.heel ? 'Warehouse & outdoor' : m.rig ? 'Special lifts' : m.access ? 'Work at height' : m.pivot ? 'Yard & building' : 'Civil works'}</p>${facts(m)}
     <div class="jobToggle" ${m.project ? 'hidden' : ''} role="group" aria-label="Exercise type">
-      <button data-mode="base">Practice <b>${first}</b></button>
+      <button data-mode="base">Practice <b>${first + extra}</b></button>
       <button data-mode="shift">Full shifts <b>${expert - first}</b></button>
-      <button data-mode="challenge">Challenges <b>${menuItems.length - expert}</b></button>
+      <button data-mode="challenge">Challenges <b>${lastJob - expert}</b></button>
     </div>
     <div id="shortcuts">${destinations}</div>
     <div id="jobList">${menuItems
@@ -435,8 +442,14 @@ function settings() {
       )
       .join(
         '',
-      )}<p>Auto adapts to frame time. High and Ultra smooth fine edges. Ultra uses more GPU memory. Low disables live shadows.</p><p class="note">Practice only. The simulated limits are fictional. Use the applicable manual and supervised training for real equipment.</p><div class="actions"><button id="about">Sources & credits</button><button id="back" class="primary">Done</button></div>`,
+      )}<label class="guide" for="volume">Sound level <output id="levelValue">${opt.volume}%</output><input id="volume" type="range" min="0" max="100" value="${opt.volume}"></label><p>Auto adapts to frame time. High and Ultra smooth fine edges. Ultra uses more GPU memory. Low disables live shadows.</p><p class="note">Practice only. The simulated limits are fictional. Use the applicable manual and supervised training for real equipment.</p><div class="actions"><button id="about">Sources & credits</button><button id="back" class="primary">Done</button></div>`,
   )
+  $('#volume').oninput = (e) => {
+    opt.volume = +e.target.value
+    $('#levelValue').textContent = opt.volume + '%'
+    fx.volume(opt.volume / 100)
+    persist()
+  }
   $('#conditions').onchange = (e) => setWeather(e.target.value)
   $('#quality').onchange = (e) => {
     opt.quality = e.target.value
@@ -503,10 +516,16 @@ function results() {
     if ($('#review'))
       $('#review').onclick = () => {
         close()
-        playback = review(s, view, () => {
-          playback = null
-          results()
-        })
+        enableAudio()
+        playback = review(
+          s,
+          view,
+          () => {
+            playback = null
+            results()
+          },
+          (rate) => fx.set(opt.sound && rate > 0, s, keys, view, rate),
+        )
       }
     return
   }
@@ -545,13 +564,19 @@ function enableAudio() {
   if (opt.sound) {
     try {
       fx.init()
+      fx.volume(opt.volume / 100)
     } catch {
       opt.sound = false
     }
   }
 }
+// Mobile browsers may give user activation on release instead of press.
+addEventListener('pointerup', () => {
+  if (opt.sound && !document.hidden && (opt.pad || (fx.a && fx.a.state !== 'running'))) enableAudio()
+})
 function sound() {
   opt.sound = !opt.sound
+  if (!opt.sound) fx.set(false, s, keys)
   enableAudio()
   persist()
   $('#sound').setAttribute('aria-pressed', String(opt.sound))
@@ -840,6 +865,7 @@ addEventListener('blur', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     clearKeys()
+    fx.set(false, s, keys)
     if (!modal.open && !busy) menu()
   }
 })
@@ -852,7 +878,7 @@ scene.addEventListener('webglcontextrestored', () => {
 })
 function loop(now) {
   requestAnimationFrame(loop)
-  if (busy || !s || modal.open) return
+  if (busy || !s || modal.open || document.hidden) return
   const elapsed = (now - frame) * 0.001
   const dt = clamp(elapsed, 0, 0.125)
   frame = now
@@ -928,7 +954,7 @@ function loop(now) {
   if (s.wasJ && keys.KeyJ === 2) keys.KeyJ = 0
   if (s.wasG && keys.KeyG === 2) keys.KeyG = 0
   if (s.m.kind === 'roller' && s.wasF && keys.KeyF === 2) keys.KeyF = 0
-  fx.set(opt.sound, s, active)
+  fx.set(opt.sound, s, active, view)
   // Hold a lower presentation rate at rest without stopping the fixed-step
   // solver, sounds or UI. Any input or independent motion wakes it immediately.
   const moving =

@@ -542,6 +542,9 @@ function racks(ctx) {
     beam([x, h * 0.62, z], [x, h * 0.83, z], 0.174, 0x161d24, true, 'Protection')
     box(x, 0.047, z, 0.3, 0.094, 0.3, steel, 'metal', true, 0, 'Protection')
   }
+  function member(tag, x, y, z, w, h, d, pry = false) {
+    ctx.stock.rack.members.push({ tag, x, z, w, d, bottom: y - h / 2, h: y + h / 2, pry })
+  }
   function pallet(x, y, z, side, r, end, close) {
     ctx.stock.load = { x, y, z, index: ctx.stock.rack.count++ }
     const w = 1.29,
@@ -549,6 +552,8 @@ function racks(ctx) {
       d = 1.12,
       xface = x - (side * d) / 2
     const p = close ? 'Racking · primary' : 'Racking · peripheral'
+    member('Stored pallet', x, y + 0.075, z, d, 0.15, w)
+    member('Stored carton', x, y + 0.151 + h / 2, z, d, h, w)
     const variant = r() < 0.51 ? 0 : 1 + Math.floor(r() * 5)
 
     const tint = [0xffffff, 0xf2e6da, 0xbcb7ad, 0xe5e0d4, 0xd6cec4][Math.floor(r() * 5)]
@@ -590,11 +595,16 @@ function racks(ctx) {
           tag: 'Racking',
           count: 0,
           slots: [],
+          members: [],
+          half: width * 0.5,
         }
         obstacles.push(ctx.stock.rack)
         for (let i = 0; i <= 4; i++) {
           const z = zc + (i - 2) * step
           for (const a of [front, other]) {
+            member('Rack upright', a, 3.93, z, 0.12, 7.86, 0.128)
+            member('Post guard', a, 0.43, z, 0.132, 0.76, 0.165)
+            member('Anchor plate', a, 0.072, z, 0.24, 0.144, 0.24)
             box(a, 3.93, z, 0.108, 7.86, 0.114, navy, 'metal', true, 0, p)
             box(a, 0.072, z, 0.24, 0.144, 0.24, steel, 'metal', false, 0, p)
             box(a, 0.43, z, 0.132, 0.76, 0.165, yellow, 'metal', false, 0, p)
@@ -606,12 +616,32 @@ function racks(ctx) {
             for (let h = 0; h < 4; h++) {
               const ay = 0.26 + h * 1.87,
                 by = ay + 1.87
+              // Slice the inclined cross braces into short spans at their true elevations.
+              for (const sign of faces)
+                for (let j = 0; j < 12; j++) {
+                  const u = (j + 0.5) / 12
+                  member(
+                    'Rack brace',
+                    front + (other - front) * u,
+                    ay + (by - ay) * (sign === 1 ? u : 1 - u),
+                    z,
+                    width / 12 + 0.05,
+                    (by - ay) / 12 + 0.05,
+                    0.056,
+                  )
+                }
               beam([front, ay, z], [other, by, z], 0.05, 0x91a7af, false, p)
               beam([front, by, z], [other, ay, z], 0.05, 0x91a7af, false, p)
             }
           }
           if (i === 0 || i === 4) {
             const dir = i === 0 ? -1 : 1
+            for (const px of [front - side * 0.165, other + side * 0.165])
+              member('Guard post', px, 0.47, z + dir * 0.175, 0.185, 0.94, 0.185)
+            for (const y of [0.36, 0.74])
+              member('End rail', x, y, z + dir * 0.175, width + 0.32, 0.132, 0.113, true)
+            member('Aisle sign', x, 5.42, z + dir * 0.123, 1.84, 0.96, 0.07)
+            member('Aisle sign', front - side * 0.58, 6.78, z, 1.37, 0.78, 0.08)
             post(front - side * 0.165, z + dir * 0.175)
             post(other + side * 0.165, z + dir * 0.175)
             for (const y of [0.36, 0.74])
@@ -629,8 +659,11 @@ function racks(ctx) {
           }
         }
         for (let k = 0; k < 4; k++) {
-          const y = 0.13 + k * 1.89
+          // Clearance below the first beam for the tips of lowered forks.
+          const y = (k === 0 ? 0.204 : 0.13) + k * 1.89
+          member('Shelf deck', x, y + 0.055, zc, width - 0.085, 0.047, step * 4, true)
           for (const a of [front, other]) {
+            member('Shelf beam', a, y + 0.003, zc, 0.125, 0.166, step * 4, true)
             box(a, y, zc, 0.105, 0.16, step * 4, rail, 'paint', true, 0, p)
             box(a, y + 0.075, zc, 0.125, 0.021, step * 4, 0xff934a, 'paint', false, 0, p)
           }

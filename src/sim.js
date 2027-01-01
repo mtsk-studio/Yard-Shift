@@ -1,8 +1,10 @@
+import { cue } from './impacts.js'
+import { rackCount, rackDrills, rackPractice, deckPoint, inBay } from './racking.js'
 import { crashStep } from './impact-world.js'
 import { installationList, initInstallation, tickInstallation } from './installation.js'
 import { attachment } from './heavy-kinematics.js'
 import { excavate, soilStep, bedHeight } from './soil.js'
-import { jobStart, shiftList, initJob, updateJob, advanceJob, cleared } from './jobs.js'
+import { jobStart, shiftCount, shiftList, initJob, updateJob, advanceJob, cleared } from './jobs.js'
 import {
   activities,
   siteFor,
@@ -15,7 +17,7 @@ import {
 import { initAccess, operateAccess, accessPose } from './access.js'
 import { skidFloor, cableContact } from './alpine-ground.js'
 import { padFit, padLanded, railHeight } from './ridge-pad.js'
-import { prepareIncidents, racksStep, freePallet, fallStep, freeCrane } from './consequences.js'
+import { prepareIncidents, racksStep, pressRack, freePallet, fallStep, freeCrane } from './consequences.js'
 import { behaviour, slewingMass, movingResistance, loadMotion, platformForces } from './response.js'
 import { fly } from './lift-motion.js'
 import { remember } from './review.js'
@@ -74,7 +76,7 @@ export const title = (m) =>
   })[family(m) === 'plant' ? m.kind : family(m)]
 export function drills(m) {
   if (m.project) return installationList(m)
-  return [...activities(m, baseDrills(m)), ...shiftList(m)]
+  return [...activities(m, baseDrills(m)), ...shiftList(m), ...(rackCount(m) ? rackDrills : [])]
 }
 function baseDrills(m) {
   if (m.kind === 'mixer')
@@ -152,7 +154,8 @@ export class Session {
     this.world = world
     this.level = level
     this.place = siteFor(m, level)
-    this.extended = level >= jobStart(m)
+    const rackIndex = rackCount(m) ? level - jobStart(m) - shiftCount(m) : -1
+    this.extended = level >= jobStart(m) && rackIndex < 0
     if (this.extended) level = 0
     if (level >= (m.heel ? 5 : 4) || (m.variant === 'jack' && level === 3)) level = 0
     this.mode = family(m)
@@ -264,10 +267,11 @@ export class Session {
     if (!m.heel && !m.pivot) this.updateTool()
     prepareSite(this)
     if (this.extended) initJob(this, this.level - jobStart(m))
+    if (rackIndex >= 0) rackPractice(this, rackIndex)
     setupBalance(this, settings)
     prepareContact(this)
-    prepareIncidents(this)
     siteObstacles(this)
+    prepareIncidents(this)
     outside(this, 0)
     pedestrian(this, 0, {})
   }
@@ -365,6 +369,10 @@ export class Session {
     this.aligned =
       this.m.id === 'titan' ? abs(x) < 0.19 && abs(sin(frame.yaw - this.source.yaw)) < 0.21 : error < 0.126
     this.inPallet = this.aligned && abs(d - this.depth - 0.6) < 0.21
+    if (this.bay && this.loaded) {
+      this.near = inBay(this, this.source)
+      return
+    }
     this.near =
       (!this.loaded || cleared(this)) &&
       (this.loaded ? dist(this.source, this.goal) : this.distance) < this.radius
@@ -416,6 +424,8 @@ export class Session {
       (this.m.id === 'titan' ? 0 : abs(axis('KeyI', 'KeyU')) + abs(axis('KeyO', 'KeyY')))
     if (this.m.pivot) this.pump += abs(axis('KeyA', 'KeyD')) + abs(axis('KeyW', 'KeyS'))
     this.flow = slow / max(1, this.pump ** 0.72)
+    const carried = this.loaded,
+      support = this.m.access ? this.leg : this.jack
     if (this.m.pivot) this.crane(dt, axis, slow, k)
     else {
       this.drive(dt, axis, slow, k)
@@ -439,6 +449,13 @@ export class Session {
       }
     }
     if (this.crash) return
+    if (!this.event && carried !== this.loaded) {
+      if (this.m.heel)
+        cue(this, this.loaded ? 'fork' : 'setDown', max(0.12, abs(this.liftV)), this.mass, this.source)
+      else if (this.m.pivot) cue(this, this.loaded ? 'rig' : 'unrig', 0.52, min(this.mass, 900), this.hook)
+    }
+    const leg = this.m.access ? this.leg : this.jack
+    if (support !== leg && (leg === 1 || leg === 0)) cue(this, 'foot', 0.52, this.profile.kg * 0.13)
     if (this.job) updateJob(this, dt, k)
     this.wasF = !!k.KeyF
     response(this, dt)
@@ -473,17 +490,15 @@ export class Session {
       return 'Hopper lip · Raise the bucket'
     if (m.heel) {
       if (this.shelf && this.helper) {
-        const f = this.fork,
-          g = this.goal
-        if (overlaps(this, w, d, { ...g, w: 2.96, d: 1.14 })) return 'Shelf · Check the chassis'
-        if (f.z < g.z + 1.385 && f.z > g.z - 1.35 && abs(f.x) < 2.02) {
-          if (abs(f.x) > 0.53 || f.z < g.z - 0.085) return 'Shelf · Check alignment'
+        const q = deckPoint(this, this.fork)
+        if (q.z < 1.385 && q.z > -1.35 && abs(q.x) < (this.bay ? 1.45 : 2.02)) {
+          if (abs(q.x) > (this.bay ? 0.25 : 0.53) || q.z < -0.085) return 'Shelf · Check alignment'
           if (this.loaded && this.height < this.shelf + 0.132) return 'Shelf · Raise the load first'
           if (!this.loaded && this.phase !== 3 && this.height < this.shelf + 0.059)
             return 'Shelf · Check fork height'
         }
       }
-      if (this.loaded && testShape(this, this.source, 1.17, 1.18, this.source.yaw, this.source.y)) {
+      if (this.loaded && testShape(this, this.source, 1.2, 1.17, this.source.yaw, this.source.y, 1.06)) {
         this.contact.part = 'Carried pallet'
         return 'Pallet · Check clearance'
       }
@@ -701,6 +716,7 @@ export class Session {
         return
       }
     }
+    if (this.bay && this.loaded && this.speed < 0) this.bay.backed -= this.speed * dt
     this.travel += this.speed * dt
   }
   forks(dt, axis, slow) {
@@ -766,11 +782,9 @@ export class Session {
       dt,
     )
     const grounded = this.inPallet && !this.loaded
+    const localDeck = this.shelf && deckPoint(this, this.fork)
     const high =
-      this.shelf &&
-      this.fork.z < this.goal.z + 1.385 &&
-      this.fork.z > this.goal.z - 1.3 &&
-      abs(this.fork.x) < 1.95
+      this.shelf && localDeck.z < 1.385 && localDeck.z > -1.3 && abs(localDeck.x) < (this.bay ? 1.42 : 1.95)
     const landing = high ? this.shelf : 0
     if (this.helper && !this.lab && this.loaded && this.height > 0.6 && tilt < 0 && this.tilt <= 0)
       this.warn('Forward tilt locked · Elevated load', true)
@@ -797,7 +811,7 @@ export class Session {
     if (this.forkSpacing === prev.forkSpacing) this.spacingV = 0
     if (this.sideShift === prev.sideShift) this.shiftV = 0
     if (this.reach === prev.reach) this.reachV = 0
-    if (!this.helper) {
+    {
       this.updateFork()
       const moving =
         Math.abs(this.height - prev.height) +
@@ -806,29 +820,41 @@ export class Session {
         Math.abs(this.sideShift - prev.sideShift) +
         Math.abs(this.forkSpacing - prev.forkSpacing)
       if (moving > 1e-8) {
-        const descending = dir < 0 && this.shelf && this.fork.y <= this.shelf + 0.14
+        const descending = dir < 0 && high && this.loaded && prev.height >= this.shelf + 0.113
+        const tine = fltContact(this)
         const hit =
-          fltContact(this) ||
-          (this.loaded &&
-            !descending &&
-            testShape(this, this.source, 1.17, 1.18, this.source.yaw, this.source.y))
-        if (hit && !(descending && ['Flatbed', 'Shelf deck'].includes(this.contact.object.tag))) {
-          recordHit(
-            this,
-            moving / dt,
-            this.profile.kg * this.physical.moving + this.payload,
-            this.contact.part || 'Pallet',
-          )
+          tine ||
+          (this.loaded && testShape(this, this.source, 1.2, 1.17, this.source.yaw, this.source.y, 1.06))
+        const member = this.contact?.member
+        const deck =
+          member?.tag === 'Shelf deck' ||
+          member?.tag === 'Shelf beam' ||
+          this.contact?.object.tag === 'Flatbed'
+        const seating = descending && !tine && deck && this.source.y >= this.shelf - 0.024
+        if (hit && !seating) {
+          const h = this.contact
+          const pressed = dir > 0 && this.height > prev.height && pressRack(this, h, dt)
+          if (!pressed) {
+            if (!this.helper)
+              recordHit(
+                this,
+                moving / dt,
+                this.profile.kg * this.physical.moving + this.payload,
+                member?.tag || h.part || 'Pallet',
+              )
+            this.warn((member?.tag || h.object.tag || 'Obstruction') + ' · Check clearance')
+          }
           Object.assign(this, prev)
           this.liftV = this.reachV = this.tiltV = this.shiftV = this.spacingV = 0
           this.updateFork()
+          return
         }
       }
-      return freePallet(this, dt, dir, landing, prev)
+      if (!this.helper) return freePallet(this, dt, dir, landing, prev)
     }
     if (this.shelf && this.phase === 3 && high)
       this.height = clamp(this.height, this.shelf + 0.072, this.shelf + 0.118)
-    if (this.shelf && this.loaded && high && !this.near && this.height < this.shelf + 0.16) {
+    if (this.shelf && this.loaded && high && !this.near && this.height < this.shelf + 0.16 && dir < 0) {
       this.height = this.shelf + 0.16
       this.warn('Centre the pallet above the shelf')
     }
@@ -1085,6 +1111,7 @@ export class Session {
         this.hoverRef = this.altitude
         this.warn((this.contact?.part || 'Aircraft') + ' contact · Reverse movement')
         if (!this.helper && /rotor/i.test(this.contact?.part || '')) {
+          cue(this, 'rotorHit', max(3, 18 * this.rotorSpeed), 180, this.head)
           incident(
             this,
             'Rotor strike',
@@ -1215,6 +1242,13 @@ export class Session {
     if (m.rig === 'air') {
       const snag = cableContact(this, head, this.hook)
       if (snag) {
+        cue(
+          this,
+          'chain',
+          max(0.35, Math.hypot(this.vx, this.vz, this.vy)),
+          this.loaded ? this.mass : 120,
+          this.hook,
+        )
         Object.assign(this, old)
         this.head = previousHead
         this.hook = previousHook
@@ -1237,6 +1271,7 @@ export class Session {
       }
     }
     if (overWater && this.loaded && this.hook.y < 1.56 && !this.helper) {
+      cue(this, 'splash', max(0.7, -this.vy, -free), this.mass, this.hook)
       incident(
         this,
         'Load in water',
@@ -1250,6 +1285,7 @@ export class Session {
       const v = max(0, -free)
       this.peakForce = max(this.peakForce, (this.mass * (9.81 + (v * v) / 0.116)) / 1000)
       if (v > 0.86) recordHit(this, v, this.mass, 'Hard landing')
+      else cue(this, 'cargo', v, this.mass, this.hook)
     }
     const p = this.hook
     this.near = (!this.loaded || cleared(this)) && this.distance < (this.loaded ? this.radius : 0.46)

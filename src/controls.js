@@ -1,4 +1,5 @@
-import { playImpact } from './impacts.js'
+export { FX } from './sound.js'
+import { bayHint } from './racking.js'
 import { quota } from './soil.js'
 import { airVector, checkpoint, gateHint } from './jobs.js'
 import { pads } from './mechanics.js'
@@ -233,6 +234,7 @@ export function hint(s, touch) {
       return Math.abs(s.speed) > 0.16
         ? 'Stop before lifting.'
         : 'Hold ' + key('E', 'Lift') + ' to lift clear of the floor.'
+    if (p === 2 && s.bay) return bayHint(s)
     if (p === 2 && s.shelf) {
       if (s.distance > 1.76) return 'Approach shelf B with the load low.'
       if (s.near) return 'Stop, level and lower onto the deck.'
@@ -550,151 +552,4 @@ export function mapDraw(c, s, big) {
   c.strokeStyle = '#182024'
   c.stroke()
   c.fill()
-}
-
-export class FX {
-  init() {
-    if (this.a) {
-      if (this.a.state === 'suspended') this.a.resume().catch(() => {})
-      return
-    }
-    if (!globalThis.AudioContext) return
-    const a = (this.a = new AudioContext())
-    if (a.state === 'suspended') a.resume().catch(() => {})
-    this.mixer = a.createGain()
-    this.mixer.gain.value = 0
-    // Keep the wheel, frame and carton transients from clipping when
-    // several contacts land in the same audio buffer.
-    const limiter = a.createDynamicsCompressor()
-    limiter.threshold.value = -6
-    limiter.knee.value = 5
-    limiter.ratio.value = 12
-    limiter.attack.value = 0.002
-    limiter.release.value = 0.17
-    this.mixer.connect(limiter).connect(a.destination)
-    const voice = (type) => {
-      const o = a.createOscillator(),
-        g = a.createGain()
-      o.type = type
-      g.gain.value = 0
-      o.connect(g)
-      g.connect(this.mixer)
-      o.start()
-      return [o, g]
-    }
-    this.motor = voice('triangle')
-    this.idle = voice('sine')
-    this.hyd = voice('sine')
-    this.reverse = voice('sine')
-    this.horn = voice('sawtooth')
-    this.drum = voice('triangle')
-    // Shared filtered noise for tyres, hydraulics, airborne grit and rain.
-    const buffer = a.createBuffer(1, a.sampleRate * 3, a.sampleRate)
-    const samples = buffer.getChannelData(0)
-    for (let i = 0; i < samples.length; i++) samples[i] = 2 * Math.random() - 1
-    const source = a.createBufferSource()
-    this.noise = buffer
-    source.buffer = buffer
-    source.loop = true
-    const noise = (type, Q) => {
-      const filter = a.createBiquadFilter(),
-        g = a.createGain()
-      filter.type = type
-      filter.Q.value = Q
-      g.gain.value = 0
-      source.connect(filter).connect(g).connect(this.mixer)
-      return [filter, g]
-    }
-    this.road = noise('lowpass', 0.85)
-    this.hiss = noise('bandpass', 0.62)
-    // Modulate filtered air noise at blade-passing frequency, independently
-    // of the rendering frame rate. The original mute switch gates the mix.
-    this.downwash = noise('lowpass', 0.73)
-    this.turbine = noise('bandpass', 1.86)
-    this.chop = a.createOscillator()
-    this.pulseDepth = a.createGain()
-    this.pulseDepth.gain.value = 0
-    this.chop.connect(this.pulseDepth).connect(this.downwash[1].gain)
-    this.chop.start()
-    this.wash = noise('lowpass', 0.39)
-    this.passing = voice('triangle')
-    source.start()
-  }
-  set(on, s, k) {
-    if (!this.a) return
-    const t = this.a.currentTime
-    if (this.enabled !== on) {
-      this.mixer.gain.setTargetAtTime(on ? 0.24 : 0, t, 0.025)
-      this.enabled = on
-    }
-    if (s?.impacts)
-      for (const kind in s.impacts) {
-        const hit = s.impacts[kind]
-        if (hit.heard) continue
-        hit.heard = true
-        if (on && s.time - hit.time < 0.25) playImpact(this.a, this.mixer, this.noise, hit)
-      }
-    if (!on) return
-    if (this.nextUpdate > t) return
-    this.nextUpdate = t + 0.024
-    const v = Math.abs(s.speed),
-      p = s.profile,
-      electric = p.engine !== 'diesel'
-    const motion = Math.min(1, v / (s.m.speed || 1) + s.effort * 0.34 + Math.abs(s.turn) * 0.31)
-    const pump = s.event ? 0 : Math.min(1, s.pump)
-    const rpm = p.pulse * (1 + motion * 1.12 + pump * 0.39 + (s.vibration || 0) * 0.19)
-    const run = ([o, g], f, vol) => {
-      o.frequency.setTargetAtTime(f, t, 0.06)
-      g.gain.setTargetAtTime(vol, t, 0.04)
-    }
-    const flying = s.m.rig === 'air',
-      marine = s.m.rig === 'float'
-    const rpmFactor = flying ? s.rotorSpeed : 1,
-      demand = flying ? Math.min(1.3, s.airPower) : 0
-    this.chop.frequency.setTargetAtTime(18.1 * rpmFactor, t, 0.065)
-    this.pulseDepth.gain.setTargetAtTime(flying ? 0.35 + 0.26 * demand : 0, t, 0.074)
-    run(this.downwash, 223 + 233 * demand, flying ? 0.527 + 0.26 * demand : 0)
-    run(this.turbine, 1492 + 516 * demand, flying ? 0.106 + 0.056 * demand : 0)
-    if (flying || marine) {
-      run(this.drum, flying ? 54.3 * rpmFactor : 39.7, flying ? 0.069 + 0.061 * demand : 0.078)
-      run(this.idle, flying ? 108.6 * rpmFactor : 79.4, flying ? 0.039 : 0.033)
-      run(this.motor, flying ? 362.1 * rpmFactor : 122, flying ? 0.014 : 0.022)
-      run(this.hyd, 212 + Math.abs(s.lineV) * 144, Math.abs(s.lineV) * 0.036)
-      run(this.road, 276, 0.26 * Math.min(1, s.impact))
-      run(this.hiss, 697, marine ? 0.095 + 0.045 * Math.sin(1.37 * s.time) : 0)
-      run(this.wash, 1723, s.weather === 'rain' ? 0.141 : 0)
-      run(this.passing, 92, 0)
-      run(this.reverse, 910, 0)
-      run(this.horn, 306, 0)
-      return
-    }
-    run(this.drum, 45 + Math.abs(s.rpm || 0) * 3.14, s.rpm ? 0.07 + 0.027 * Math.sin(s.drumAngle * 3) : 0)
-    run(this.motor, electric ? rpm * 2.86 : rpm, electric ? 0.074 * (motion + pump) : 0.137 + motion * 0.087)
-    run(this.idle, electric ? rpm * 5.98 : rpm * 2.014, electric ? 0.03 * motion : 0.091 + 0.08 * s.vibration)
-    run(this.hyd, 226 + p.pulse * 2.1 + 37 * pump + Math.abs(s.lineV) * 55, pump ? 0.086 : 0)
-    run(this.reverse, 940, s.speed < -0.05 && s.time % 1 < 0.32 ? 0.22 : 0)
-    run(this.horn, 306, k.KeyB || s.hornTime > 0 ? 0.14 : 0)
-    const traffic = s.traffic,
-      proximity = traffic?.active
-        ? (Math.min(1, traffic.speed) * 4) / (4 + Math.hypot(s.x - traffic.x, s.z - traffic.z))
-        : 0
-    const rain = s.weather === 'rain' || s.weather === 'squall' ? (s.m.heel ? 0.2 : 1) : 0
-    const steel = s.surface === 'steel',
-      roll = Math.min(1, v / 3)
-    run(this.passing, (s.m.heel ? 152 : 62) + proximity * 14, proximity * 0.22)
-    run(this.wash, 1800 + rain * 530, rain * 0.16 + proximity * 0.09)
-    run(
-      this.road,
-      steel ? 860 : 280 + v * 50,
-      (steel ? 0.32 : s.m.heel ? 0.07 : 0.23) * roll +
-        Math.min(0.055, s.impact * 0.07) +
-        0.18 * (s.spill || 0),
-    )
-    const cut = s.clay ? Math.min(1, s.clay.cutRate / s.clay.capacity) : 0
-    run(
-      this.hiss,
-      cut ? (s.clay.sand ? 1380 : 470) : 1200 + pump * 410,
-      0.027 * pump + (0.16 * s.slip + 0.057 * s.wetness) * roll + 0.19 * cut,
-    )
-  }
 }

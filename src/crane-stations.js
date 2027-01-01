@@ -48,7 +48,7 @@ export function climb(s, k, dt) {
   p.stroke = [p.jack / 6.32, p.insert, (6.32 - p.jack) / 0.32, ...p.pins, p.rails, 0, 1][p.stage]
   p.climb = (p.stage + p.stroke) / 7
   if (p.lastStage !== p.stage) {
-    impact(s, 'metal', 0.84, p.stage === 3 ? 4800 : 1800)
+    impact(s, p.stage === 3 ? 'girder' : 'pin', 0.84, p.stage === 3 ? 4800 : 1800)
     p.lastStage = p.stage
     s.alertEnd = 0
   }
@@ -104,7 +104,7 @@ export function connection(s, dt, k) {
     p.yaw = p.before.yaw * (1 - w)
     p.roll = p.before.roll * (1 - w)
     s.pump = abs(sign)
-    if (p.seat === 1) impact(s, 'metal', 0.57, s.mass - p.rigMass)
+    if (p.seat === 1) impact(s, p.wind ? 'hub' : 'girder', 0.57, s.mass - p.rigMass, p.load)
     if (old === 0 && sign < 0) {
       s.phase = 3
       s.rope = hypot(s.head.x - s.hook.x, s.head.y - s.hook.y, s.head.z - s.hook.z)
@@ -117,7 +117,7 @@ export function connection(s, dt, k) {
   s.pump = k[key] ? 1 : 0
   if (!k[key]) return
   p.lock = min(1, p.lock + dt / (p.wind ? 6 : 3.6))
-  if (Math.floor(p.lock * n) > idx) impact(s, 'metal', 0.87, 890)
+  if (Math.floor(p.lock * n) > idx) impact(s, 'bolt', 0.87, 890, p.load)
   if (p.lock === 1) {
     p.secured = true
     s.phase = 5

@@ -1,5 +1,6 @@
+import { shelfModel, rackCount } from './racking.js'
 import { makeBank } from './soil.js'
-import { jobStart, jobSite } from './jobs.js'
+import { jobStart, shiftCount, jobSite } from './jobs.js'
 import { initSpecial, seaMotion } from './lift-motion.js'
 import { incident } from './balance.js'
 import { accessPose, initAccess } from './access.js'
@@ -22,6 +23,7 @@ export const locations = {
 }
 export function siteFor(m, i) {
   if (m.project) return m.project
+  if (rackCount(m) && i >= jobStart(m) + shiftCount(m)) return 'warehouse'
   if (i >= jobStart(m)) return jobSite(m, i - jobStart(m))
   if (m.access) return i === 1 ? 'terminal' : 'facade'
   if (m.rig === 'air') return 'airfield'
@@ -157,22 +159,7 @@ export function siteObstacles(s) {
     }
     add(-12.6, -14.3, 0.64, 0.64, 5.34, 'Windsock mast')
   }
-  if (s.shelf && !s.flatbed) {
-    const z = s.goal.z
-    for (const x of [-1.45, 1.45])
-      for (const d of [-0.51, 0.51]) add(x, z + d, 0.144, 0.177, 3.31, 'Shelf upright')
-    s.solids.push({
-      x: 0,
-      z,
-      w: 2.89,
-      d: 1.14,
-      h: s.shelf - 0.003,
-      bottom: s.shelf - 0.11,
-      tag: 'Shelf deck',
-    })
-    for (const d of [-0.51, 0.51])
-      s.solids.push({ x: 0, z: z + d, w: 2.87, d: 0.091, h: 3.13, bottom: 2.99, tag: 'Shelf beam' })
-  }
+  if (s.shelf && !s.flatbed) shelfModel(s)
   if (s.job) s.solids.push(...s.job.blocks)
   if (s.flatbed) {
     s.solids.push({ x: 0, z: -14.42, w: 2.53, d: 7.9, h: 1.176, bottom: 0.288, tag: 'Flatbed' })

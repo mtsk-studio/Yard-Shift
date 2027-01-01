@@ -1,6 +1,7 @@
 // SI units. Finite line segments for the ropes, rotating members and tapered
 // sections. Test the entire segment, including parallel and end-on contacts.
-import { padStation, rigAngle, bladeFloor } from './blade-grip.js'
+import { bladeRigContact, jawPose } from './yoke-contact.js'
+import { padStation, rigAngle, bladeFloor, bladeSection, padFit } from './blade-grip.js'
 const { min, max, abs, sin, cos } = Math
 const sides = [-1, 1]
 const sat = (x) => min(1, max(0, x))
@@ -95,10 +96,15 @@ function structures(s) {
     box('Nacelle', -10, z - 9, 4.92, 11.96, y - 2.15, y + 3.3)
     for (const a of sides) {
       box('Beacon', -10 + a, z - 12, 0.29, 0.29, y + 3.3, y + 5.12)
-      const point = (t) => at(-10 - 0.5 * t, y + a * t * 0.8660254, z)
-      for (let i = 0; i < 8; i++) {
-        const t = i / 8
-        rotor.push([point(2 + p.length * t), point(3 + (p.length * (i + 1)) / 8), 2.04 - 1.55 * t])
+      // Same blade sections, pitch bearing, pre-bend and rotor angles as
+      // the two blades already fitted to the stopped turbine.
+      const point = (x, dy, dz) =>
+        at(-10 - 0.5 * x - a * 0.8660254 * dy, y + a * 0.8660254 * x - 0.5 * dy, z + dz)
+      rotor.push([point(1.8, 0, 0), point(3, 0, 0), 1.91])
+      for (let i = 0; i < 16; i++) {
+        const f = i / 16
+        const section = (t) => point(3 + p.length * t, ...bladeSection(t, 0, 0))
+        rotor.push([section(f), section(f + 1 / 16), f < 0.12 ? 1.91 : 0.14 + 2.28 * (1 - f) ** 0.62])
       }
     }
     for (const side of sides) box('Track', side * 5.2, 0, 3.16, 15.26, 0, 3.05)
@@ -237,7 +243,8 @@ function structure(s, a, b, r, boom = false) {
         if (touches(a, b, at(-10, (y * i) / 6, z - 7), at(-10, (y * (i + 1)) / 6, z - 7), r + 3.61 - 0.3 * i))
           return 'Tower'
       }
-    for (const seg of rotor) if (touches(a, b, seg[0], seg[1], r + seg[2])) return 'Rotor'
+    if (min(a.x, b.x) < -6 + r && max(a.z, b.z) > z - 3 - r && min(a.z, b.z) < z + 5 + r)
+      for (const seg of rotor) if (touches(a, b, seg[0], seg[1], r + seg[2])) return 'Rotor'
   }
   for (const o of boxes) {
     if (min(a.y, b.y) - r > o[4] || max(a.y, b.y) + r < o[1]) continue
@@ -276,37 +283,40 @@ export function rigContact(s) {
     }
     return ''
   }
+  const intercepted = bladeRigContact(s)
+  if (intercepted) {
+    p.struck = 'Blade'
+    return intercepted
+  }
+  const fit = s.phase === 1 ? padFit(s) : p.grip
   const open = 0.54 * (1 - p.clamp)
   for (const i of sides) {
-    if (hit(pt(-6.64, -3.35, i * 1.2), pt(6.64, -3.35, i * 1.2), 0.56)) return 'Yoke strike'
+    if (hit(pt(-6.99, -3.35, i * 1.2), pt(6.99, -3.35, i * 1.2), 0.61)) return 'Yoke strike'
+    if (hit(pt(-6.94, -3.84, i * 0.46), pt(6.94, -3.84, i * 0.46), 0.56)) return 'Yoke strike'
     const end = padStation * i
     if (hit(pt(end, -4.11, -1.8), pt(end, -4.11, 1.8), 0.82)) return 'Yoke strike'
     for (const side of sides) {
       if (hit(pt(0.1 * i, -0.64), pt(end, -2.91, 0.83 * side), 0.065)) return 'Bridle strike'
       const heel = pt(end, -4.43 - 3.37 * cos(open), side * (2 + 3.37 * sin(open)))
-      const reach = 0.67 + (1.73 - 0.67) * p.clamp
-      const across = side * (2 + 3.37 * sin(open) - reach * cos(open))
-      const pad = pt(end, heel.y - height - reach * sin(open), across)
-      if (hit(pt(end, -4.43, 2 * side), heel, 0.77) || touches(base, h, heel, heel, 2.36)) return 'Jaw strike'
-      if (
-        hit(heel, pad, 0.64) ||
-        hit(pt(end - 0.73, pad.y - height, across), pt(end + 0.73, pad.y - height, across), 0.46)
-      )
-        return 'Pad strike'
-      // On withdrawal the blade stays attached to the rotor. Keep the
-      // opened pads clear of the section as the operator slews away.
-      if (s.phase === 7) {
-        const x = pad.x - s.goal.x + p.offset,
-          f = sat(x / p.length)
-        const centre = s.goal.z + 1.52 * f ** 3
+      const j = jawPose(s, i, side, fit)
+      const pad = pt(end, j.dy, j.dz)
+      const pivot = pt(end, -4.43, 2 * side)
+      if (hit(pivot, heel, 0.81) || touches(base, h, pivot, heel, 2.44)) return 'Jaw strike'
+      for (const edge of sides) {
+        const dy = edge * 0.54 * cos(j.angle + j.tilt),
+          dz = edge * 0.54 * sin(j.angle + j.tilt)
         if (
-          x > -0.83 &&
-          x < p.length + 0.83 &&
-          abs(pad.z - centre) < (f < 0.12 ? 1.72 : 0.81) &&
-          abs(pad.y - s.goal.y - 0.74 * f * f) < 0.66 + 2.24 * (1 - f) ** 0.62
+          hit(pt(end - 0.75, j.dy + dy, j.dz + dz), pt(end + 0.75, j.dy + dy, j.dz + dz), 0.23) ||
+          hit(
+            pt(end + 0.65 * edge, -4.43, 2 * side),
+            pt(end + 0.65 * edge, heel.y - height, side * (2 + 3.37 * sin(open))),
+            0.46,
+          )
         )
-          return 'Blade strike'
+          return 'Jaw strike'
       }
+      if (hit(heel, pad, 0.39) || hit(pt(end - 0.73, j.dy, j.dz), pt(end + 0.73, j.dy, j.dz), 0.56))
+        return 'Pad strike'
     }
   }
   return ''

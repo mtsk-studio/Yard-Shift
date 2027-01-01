@@ -53,7 +53,7 @@ export function remember(s) {
   if (buffer.length > (s.event ? 436 : 193)) buffer.shift()
 }
 // Reuse the single View loop while the original session is suspended.
-export function review(s, view, finish) {
+export function review(s, view, finish, audio = () => {}) {
   const el = document.createElement('div')
   el.id = 'motion'
   el.innerHTML =
@@ -82,6 +82,7 @@ export function review(s, view, finish) {
     }
   }
   const ended = () => {
+    audio(0)
     restore(final)
     el.remove()
     document.body.classList.remove('reviewing')
@@ -98,6 +99,7 @@ export function review(s, view, finish) {
   range.oninput = () => {
     running = false
     position = +range.value
+    audio(0)
   }
   rate.onclick = () => {
     factor = factor === 0.5 ? 1 : factor === 1 ? 0.25 : 0.5
@@ -120,6 +122,7 @@ export function review(s, view, finish) {
         Math.round(100 * pose.stability) +
         '% margin'
       view.draw(0)
+      audio(running ? factor : 0)
     },
   }
 }

@@ -195,7 +195,7 @@ export function ridgeDrop(s) {
   body.addEventListener('collide', (e) => {
     const speed = abs(e.contact.getImpactVelocityAlongNormal())
     if (speed > 0.7) {
-      impact(s, 'metal', speed, s.mass)
+      impact(s, e.body === drops.get(s)?.bed ? 'ground' : 'cargo', speed, s.mass, body.position)
       s.lastImpact = s.incidentTime
     }
   })

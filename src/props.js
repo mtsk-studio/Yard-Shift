@@ -194,23 +194,47 @@ export function createProps(s) {
     landing.position.y = s.shelf + 0.015
     landing.scale.set(0.79, 0.48, 1)
   } else if (s.shelf) {
-    const z = s.goal.z,
-      frame = paint(0x174369),
-      beam = paint(0xff7416)
-    const piece = (w, h, d, x, y, z, m) => makeBox(root, w, h, d, x, y, z, m)
-    for (const side of [-1, 1]) {
-      for (const dz of [-0.51, 0.51]) {
-        piece(0.095, 3.31, 0.103, 1.45 * side, 1.655, z + dz, frame)
-        piece(0.144, 0.4, 0.177, 1.45 * side, 0.2, z + dz, yellow)
-        for (let j = 0; j < 9; j++)
-          piece(0.061, 0.052, 0.108, 1.45 * side, 0.56 + j * 0.31, z + dz, dark, false)
-      }
-      for (const y of [1, 3.11]) piece(2.87, 0.127, 0.091, 0, y - 0.048, z + side * 0.51, beam)
-      for (let j = 0; j < 3; j++)
-        piece(0.05, 0.052, 1.586, 1.45 * side, 0.57 + j * 1.03, z, steel).rotation.x = j % 2 ? 0.69 : -0.69
+    const shelf = s.displayShelf
+    const colours = {
+      frame: paint(0x174369),
+      beam: paint(0xff7416),
+      steel,
+      yellow,
+      wood: paint(0xab7952),
+      carton: new T.MeshStandardMaterial({ map: packageMap(), roughness: 0.88 }),
     }
-    piece(2.89, 0.072, 1.14, 0, s.shelf - 0.036, z, steel)
-    landing.scale.set(0.73, 0.49, 1)
+    const bay = (shelf.root = new T.Group())
+    root.add(bay)
+    bay.position.set(shelf.x, 0, shelf.z)
+    bay.rotation.order = 'YXZ'
+    bay.rotation.y = shelf.yawAxis
+    const c = Math.cos(shelf.yawAxis),
+      sn = Math.sin(shelf.yawAxis)
+    for (const o of shelf.members) {
+      const dx = o.x - shelf.x,
+        dz = o.z - shelf.z,
+        x = dx * c - dz * sn,
+        z = dx * sn + dz * c
+      makeBox(bay, o.w, o.h - o.bottom, o.d, x, (o.h + o.bottom) / 2, z, colours[o.finish])
+      if (o.tag === 'Shelf upright') {
+        for (let j = 0; j < 9; j++) makeBox(bay, 0.057, 0.052, 0.112, x, 0.54 + j * 0.31, z, dark, false)
+        for (const y of [s.shelf - 0.11, 3.035]) makeBox(bay, 0.126, 0.205, 0.132, x, y, z, colours.beam)
+      }
+      if (o.tag === 'Shelf beam' && z > 0 && o.bottom < 2) {
+        makeBox(bay, 0.364, 0.096, 0.014, x, s.shelf - 0.093, z + 0.05, yellow)
+        for (const side of [-1, 1])
+          makeBox(bay, 0.05, 0.084, 0.017, x + side * 0.116, s.shelf - 0.093, z + 0.051, dark)
+      }
+    }
+    if (s.pickStop) {
+      const o = s.pickStop
+      makeBox(root, o.w, o.h, o.d, o.x, o.h * 0.5, o.z, colours.frame)
+      for (let i = -5; i <= 5; i++)
+        makeBox(root, 0.19, 0.24, 0.022, i * 0.348, 1.13, o.z + 0.265, yellow).rotation.z = -0.33
+    }
+    landing.rotation.order = 'YXZ'
+    landing.rotation.y = shelf.yawAxis
+    landing.scale.set(s.bay ? 0.5 : 0.73, 0.423, 1)
     landing.position.y = s.shelf + 0.009
   }
   const shadow = blob(root, m.width * (m.pivot ? 0.67 : 0.99), m.length * (m.pivot ? 0.67 : 0.91), 0.54)
@@ -548,7 +572,11 @@ export function createProps(s) {
       }
       landing.position.x = s.goal.x
       landing.visible =
-        !(s.platform && s.event) && (s.helper || !!s.job) && !s.job?.delivered && (!lane || s.phase === 2)
+        !s.shelfRack?.failed &&
+        !(s.platform && s.event) &&
+        (s.helper || !!s.job) &&
+        !s.job?.delivered &&
+        (!lane || s.phase === 2)
       contact.position.x = cargo.position.x
       contact.position.z = cargo.position.z
       contact.visible =

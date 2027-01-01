@@ -462,6 +462,8 @@ const swings = [
     [-91, 1],
   ],
 ]
+const challengesPerMachine = 10
+export const shiftCount = (m) => jobNames[group(m)].length + challengesPerMachine
 export function shiftList(m) {
   const g = group(m)
   return jobNames[g]
@@ -538,7 +540,7 @@ export function shiftList(m) {
       return [title, text]
     })
     .concat(
-      Array.from({ length: 10 }, (_, index) => {
+      Array.from({ length: challengesPerMachine }, (_, index) => {
         const t = challenge(m, g, index)
         return [t.title, t.brief]
       }),

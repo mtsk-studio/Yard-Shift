@@ -4,7 +4,7 @@
 import { Body, Box, GSSolver, Plane, Quaternion, Vec3, World } from 'cannon-es'
 import { profiles } from './dynamics.js'
 import { balanceProfiles, incident } from './balance.js'
-import { impact } from './impacts.js'
+import { impact, cue } from './impacts.js'
 
 const { cos, sin, min, max, hypot, abs } = Math
 const worlds = new WeakMap()
@@ -36,8 +36,24 @@ class ContactSolver extends GSSolver {
       const struck = a.mass && (!b.mass || a.mass < b.mass) ? a : b
       const speed = c.getImpactVelocityAlongNormal()
       const energy = struck.mass * speed * speed
-      if (speed > 0.74 && energy > (this.sound?.energy || 0))
-        this.sound = { energy, kind: struck.kind, speed, mass: struck.mass }
+      // Merge contacts on the same material, not an entire pile-up into one bang.
+      if (speed > 0.74 && struck.kind && energy > (this.sounds[struck.kind]?.energy || 0)) {
+        const floor = a === this.floor || b === this.floor
+        const material =
+          floor && struck.kind === 'chassis'
+            ? struck.quaternion.vmult(up).y < 0.76
+              ? 'rollover'
+              : 'tyre'
+            : struck.kind
+        this.sounds[struck.kind] = {
+          energy,
+          kind: struck.kind,
+          speed,
+          mass: struck.mass,
+          point: struck.position,
+          material,
+        }
+      }
     }
     return super.solve(dt, world)
   }
@@ -62,13 +78,65 @@ function body(world, mass, origin, centre, q, velocity, kind) {
 function box(b, x, y, z, w, h, d, q) {
   b.addShape(new Box(vector(w * 0.5, h * 0.5, d * 0.5)), vector(x, y, z).vsub(b.datum), q)
 }
-function ground(world, s) {
+// A warehouse contains thousands of separate rack components. Make short
+// groups, each with a conservative sphere. Add each static group once,
+// before a moving body can reach it, including during a secondary bounce.
+function rackCells(o, cells) {
+  const bins = new Map()
+  for (const m of o.members) {
+    const y = (m.bottom + m.h) / 2
+    const key = Math.floor(m.x / 3) + ',' + Math.floor(y / 3) + ',' + Math.floor(m.z / 3)
+    let cell = bins.get(key)
+    if (!cell) {
+      cell = { x: m.x, y, z: m.z, radius: 0, members: [] }
+      bins.set(key, cell)
+      cells.push(cell)
+    }
+    cell.members.push(m)
+    cell.radius = max(
+      cell.radius,
+      hypot(m.x - cell.x, y - cell.y, m.z - cell.z) + hypot(m.w, m.h - m.bottom, m.d) / 2,
+    )
+  }
+}
+function prepareRackContacts({ world, movers, cells }, dt) {
+  if (!cells.length) return
+  for (const mover of movers) {
+    if (mover.sleepState === Body.SLEEPING) continue
+    const p = mover.position
+    const reach = mover.boundingRadius + 0.35 + dt * mover.velocity.length()
+    for (let i = cells.length - 1; i >= 0; i--) {
+      const c = cells[i]
+      if ((p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2 > (reach + c.radius) ** 2) continue
+      const rack = body(world, 0, c, vector(), rotation(0), vector())
+      for (const m of c.members)
+        box(
+          rack,
+          m.x - c.x,
+          (m.h + m.bottom) / 2 - c.y,
+          m.z - c.z,
+          m.w,
+          m.h - m.bottom,
+          m.d,
+          rotation(m.yaw || 0),
+        )
+      cells[i] = cells[cells.length - 1]
+      cells.pop()
+    }
+  }
+}
+function ground(world, s, cells) {
   const floor = new Body({ mass: 0 })
+  world.solver.floor = floor
   floor.addShape(new Plane())
   floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0)
   world.addBody(floor)
   for (const o of s.solids) {
     if (o.crossing || !o.w || !o.d) continue
+    if (o.members) {
+      rackCells(o, cells)
+      continue
+    }
     const bottom = o.bottom || 0,
       h = (o.h ?? 9) - bottom
     if (h <= 0) continue
@@ -169,7 +237,7 @@ function freight(world, s, carrier, broken) {
   else
     for (const item of cartons) {
       const rel = q.vmult(vector(item.x, item.y, item.z))
-      const b = body(world, (kg - skid.mass) / 8, rel.vadd(s.source), vector(), q, v, 'pallet')
+      const b = body(world, (kg - skid.mass) / 8, rel.vadd(s.source), vector(), q, v, 'carton')
       box(b, 0, 0, 0, 0.561, 0.425, 0.561)
       parcels.push(b)
     }
@@ -219,12 +287,22 @@ export function beginCrash(s, { crossing = false, broken = false, speed, contact
     contactEquationStiffness: 1.6e8,
     contactEquationRelaxation: 3,
   })
-  ground(world, s)
+  const cells = []
+  ground(world, s, cells)
   const driver = truck(world, s)
   const nearby = s.traffic?.unit && (crossing || hypot(s.traffic.x - s.x, s.traffic.z - s.z) < 7)
   const other = nearby ? truck(world, s, true) : null
   const { skid, parcels } = freight(world, s, driver, broken)
-  const state = { world, driver, other, skid, parcels, rolled: false }
+  const state = {
+    world,
+    driver,
+    other,
+    skid,
+    parcels,
+    rolled: false,
+    cells,
+    movers: world.bodies.filter((b) => b.mass),
+  }
   worlds.set(s, state)
   // Use the contact manifold found at the end of the driving step. At
   // handoff the drive solver has rewound the truck to the last clear pose.
@@ -242,7 +320,10 @@ export function beginCrash(s, { crossing = false, broken = false, speed, contact
     other.applyImpulse(n.scale(-impulse), arm)
   }
   incident(s, crossing ? 'Forklift collision' : 'Load restraints failed', reason)
-  if (broken) s.breakage = 1
+  if (broken) {
+    s.breakage = 1
+    cue(s, 'restraint', speed, s.mass, s.source)
+  }
   s.loaded = false
   s.fill = s.pump = s.lateralSpeed = 0
   if (other) s.traffic.active = false
@@ -256,12 +337,22 @@ export function crashStep(s, dt) {
   s.clock += dt
   s.incidentTime += dt
   s.impact = max(0, s.impact - dt * 2.6)
-  world.solver.sound = null
+  world.solver.sounds = {}
   // Short substeps for the thin blades and the deck below an open pallet.
+  prepareRackContacts(state, dt)
   world.step(dt / 2)
   world.step(dt / 2)
-  const sound = world.solver.sound
-  if (sound && s.incidentTime > 0.09) impact(s, sound.kind, sound.speed, sound.mass)
+  let skidSpeed = 0
+  for (const b of [state.driver, state.other, state.skid]) {
+    if (!b || (b !== state.skid && b.quaternion.vmult(up).y > 0.76)) continue
+    if (world.contacts.some((c) => c.bi === b || c.bj === b))
+      skidSpeed = max(skidSpeed, hypot(b.velocity.x, b.velocity.z))
+  }
+  s.scrapeSpeed = skidSpeed
+  for (const sound of Object.values(world.solver.sounds)) {
+    if (s.incidentTime <= 0.09 && sound.kind !== 'carton') continue
+    impact(s, sound.kind, sound.speed, sound.mass, sound.point, sound.material)
+  }
   snapshot(s, state, dt)
   if (s.incidentTime - (state.poseTime || 0) > 0.125) {
     const bodies = world.bodies.filter((b) => b.mass)
