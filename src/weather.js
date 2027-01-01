@@ -255,7 +255,8 @@ export function createWeather(view) {
     } else {
       scene.fog = new T.FogExp2(
         rig.horizon,
-        rig.haze * (view.kind === 'airfield' ? 0.615 : view.kind === 'port' ? 0.583 : 1),
+        rig.haze *
+          (view.s.project ? 0.155 : view.kind === 'airfield' ? 0.615 : view.kind === 'port' ? 0.583 : 1),
       )
       u.zenith.value.setHex(rig.zenith)
       u.cloudColor.value.setHex(rig.cloud)
@@ -263,7 +264,7 @@ export function createWeather(view) {
       u.coverage.value = rig.coverage
       if (!maps.has(mode)) maps.set(mode, yardEnvironment(rig, u.sunDir.value))
       scene.environment = maps.get(mode)
-      glow.visible = rig.lamps > 0
+      glow.visible = !view.s.project && rig.lamps > 0
       rain.visible = mode === 'rain'
     }
   }
@@ -271,10 +272,11 @@ export function createWeather(view) {
     root,
     update(dt = 0) {
       const { s } = view
-      const mode = s.weather === 'dusk' || s.weather === 'rain' ? s.weather : 'day'
+      const mode =
+        s.weather === 'squall' ? 'rain' : s.weather === 'dusk' || s.weather === 'rain' ? s.weather : 'day'
       if (mode !== active) apply(mode)
       // Keep the view's machine-specific orthographic shadow bounds and
-      // moving target. The light stays within the existing 0.4–90 m range.
+      // moving target. Scale the light distance with the project shadow frustum.
       const target = sun.target.position
       if (sun.castShadow) {
         // A whole shadow texel in light space keeps fixed edges stable when
@@ -286,12 +288,12 @@ export function createWeather(view) {
         target.addScaledVector(horizontal, Math.round(x / pitch) * pitch - x)
         target.addScaledVector(vertical, Math.round(y / pitch) * pitch - y)
       }
-      sun.position.copy(target).addScaledVector(u.sunDir.value, 40)
+      sun.position.copy(target).addScaledVector(u.sunDir.value, view.s.project ? 195 : 40)
       if (indoor) return
       // Sky coordinates are scaled by the approximate cloud-base height.
       // Keep the field still on calm shifts and whenever the simulation pauses.
       u.wind.value.set(s.wind?.x || 0, s.wind?.z || 0)
-      u.cloudShift.value.addScaledVector(u.wind.value, dt / 620)
+      u.cloudShift.value.addScaledVector(u.wind.value, dt / (s.project ? 240 : 620))
       if (!rain.visible) {
         u.wet.value = 0
         return

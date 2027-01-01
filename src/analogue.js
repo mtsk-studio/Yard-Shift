@@ -24,19 +24,15 @@ export function gamepad(m, pad) {
   const out = analogue(m, axes[0], axes[1])
   const vert = m.pivot && m.rig !== 'air' && m.kind !== 'boom' ? 'R F' : 'E Q'
   if (m.kind !== 'roller') pair(out, vert, dead(axes[3]))
-  if (m.pivot && (m.kind === 'boom' || m.rig === 'air') && m.maxExt > m.minExt)
+  if (m.project) pair(out, 'Z X', dead(axes[2]))
+  else if (m.pivot && (m.kind === 'boom' || m.rig === 'air') && m.maxExt > m.minExt)
     pair(out, 'F R', dead(axes[2]))
   else if (!m.pivot && !['roller', 'tipper'].includes(m.kind)) pair(out, 'Z X', dead(axes[2]))
-  if (m.access || m.maxReach || m.kind === 'excavator' || m.kind === 'mixer')
+  if (m.project === 'wind' || m.access || m.maxReach || m.kind === 'excavator' || m.kind === 'mixer')
     pair(out, 'F R', (pad.buttons[7]?.value || 0) - (pad.buttons[6]?.value || 0))
-  if (
-    m.access ||
-    m.rig === 'air' ||
-    m.rig === 'tandem' ||
-    m.kind === 'excavator' ||
-    (m.heel && m.id !== 'titan')
-  )
+  if (m.access || m.rig === 'air' || m.rig === 'tandem' || (m.heel && m.id !== 'titan'))
     pair(out, 'U I', +!!button(15) - +!!button(14))
+  if (m.kind === 'excavator') pair(out, 'U I', +!!button(12) - +!!button(13) || +!!button(15) - +!!button(14))
   if (m.heel && m.id !== 'titan') pair(out, 'Y O', +!!button(12) - +!!button(13))
   if (button(3) && m.legs) out.KeyG = 1
   if (button(3) && m.pivot) out.KeyJ = 1

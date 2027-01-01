@@ -61,8 +61,11 @@ export function optics(view) {
             s.tool.z - Math.cos(bearing) * 4,
           )
         } else if (m.pivot) {
-          if (m.kind === 'gantry') lamp.position.set(s.head.x, s.head.y - 0.14, s.head.z)
-          lamp.target.position.copy(s.hook)
+          if (m.project) {
+            lamp.position.set(s.hook.x, s.hook.y + 0.52, s.hook.z + 0.65)
+            lamp.target.position.set(s.hook.x, s.hook.y - s.project.rigHeight, s.hook.z)
+          } else if (m.kind === 'gantry') lamp.position.set(s.head.x, s.head.y - 0.14, s.head.z)
+          if (!m.project) lamp.target.position.copy(s.hook)
         } else
           lamp.target.position.set(
             s.x - Math.sin(yaw) * (forward + 4),

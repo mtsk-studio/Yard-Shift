@@ -1,9 +1,34 @@
+import { playImpact } from './impacts.js'
+import { quota } from './soil.js'
+import { checkpoint, gateHint } from './jobs.js'
 import { pads } from './mechanics.js'
 import { accessHint, accessControls } from './access.js'
 import { mixerHint } from './mix.js'
 import { trafficHint } from './conditions.js'
 import { drills, rad, craneHeight } from './sim.js'
 export function controls(m) {
+  if (m.project) {
+    const wind = m.project === 'wind'
+    return [
+      ...(wind ? [['W S', 'Luff', 'Raise boom / lower boom (in / out)', 'In', 'Out']] : []),
+      ['A D', 'Slew', 'Slew left / right', 'Left', 'Right'],
+      ['E Q', 'Hoist', 'Raise / lower hook', 'Lift', 'Lower'],
+      wind
+        ? ['R F', 'Pitch', 'Roll the blade to index the root', 'Pitch +', 'Pitch −']
+        : ['R F', 'Trolley', 'Move trolley out / in', 'Out', 'In'],
+      ['X Z', 'Yaw', 'Rotate suspended load left / right', 'Yaw +', 'Yaw −'],
+      ['G', 'Rig', 'Grip or release the load', 'Rig'],
+      [
+        'J',
+        wind ? 'Fasten' : 'Engage',
+        wind ? 'Engage guides / tighten flange' : 'Confirm mast / engage girder guides',
+        wind ? 'Fasten' : 'Engage',
+      ],
+      ['Space', 'Hold', 'Brake and damp swing', 'Hold'],
+      ['Shift', 'Creep', 'Fine movement', 'Creep'],
+      ['8', 'Transit', 'Toggle 4× time for clear vertical hoisting', 'Transit'],
+    ]
+  }
   if (m.access) return accessControls(m)
   const list = m.pivot
     ? [
@@ -56,9 +81,13 @@ export function controls(m) {
           m.kind === 'dozer' ? 'Pitch' : 'Bucket',
           m.kind === 'dozer' ? 'Pitch / return blade' : 'Dump / curl bucket',
           m.kind === 'dozer' ? 'Pitch' : 'Tip',
-          'Return',
+          m.kind === 'excavator' ? 'Curl' : 'Return',
         ])
-      if (m.kind === 'excavator') list.push(['R F', 'Slew', 'Slew left / right', 'Left', 'Right'])
+      if (m.kind === 'excavator')
+        list.push(
+          ['I U', 'Stick out / in', 'Extend stick forward / pull stick in', 'Extend', 'Pull in'],
+          ['R F', 'Slew', 'Slew left / right', 'Left', 'Right'],
+        )
     }
   }
   list.push(
@@ -70,7 +99,6 @@ export function controls(m) {
       ['U I', 'Shift', 'Side shift left / right', 'Left', 'Right'],
       ['Y O', 'Tines', 'Narrow / widen forks', 'Narrow', 'Wide'],
     )
-  if (m.kind === 'excavator') list.push(['U I', 'Stick', 'Crowd / extend stick', 'In', 'Out'])
   if (pads(m)) list.push(['J', 'Jacks', 'Deploy / stow outriggers', 'Jacks'])
   if (m.rig === 'air') {
     list[0] = ['A D', 'Strafe', 'Fly left / right', 'Left', 'Right']
@@ -89,16 +117,76 @@ export const toCode = (k) => (k === 'Space' ? 'Space' : k === 'Shift' ? 'ShiftLe
 export function hint(s, touch) {
   const { m, phase: p } = s,
     key = (v, t) => (touch ? t : v)
+  const gate = checkpoint(s)
+  if (gate) return gateHint(s, gate, touch)
   if (m.access) return accessHint(s, touch)
-  if (s.clay && s.phase === 0)
-    return 'Hold ' + key('Q', 'Lower') + ' to cut clay. Lift or crowd with ' + key('U', 'Aux → In') + '.'
+  if (s.clay) {
+    const b = s.clay,
+      t = s.source
+    if (b.flights.length && !s.loaded) return 'Wait for the material to land.'
+    if (p === 0) {
+      if (s.fill > 0 || (s.clay.drag > 0.19 && s.curl < 0.46 && s.curl > 0.04)) {
+        const ready = b.credit + b.marked >= quota(s)
+        return ready
+          ? 'Finish curling with ' + key('Z', 'Curl') + ' and raise with ' + key('E', 'Raise') + '.'
+          : 'Pull in with ' +
+              key('U', 'Pull in') +
+              ' and curl with ' +
+              key('Z', 'Curl') +
+              '. Repeat for a deeper cut.'
+      }
+      const a = Math.atan2(Math.sin((t.slew ?? 0) - s.slew), Math.cos((t.slew ?? 0) - s.slew))
+      if (Math.abs(a) > 0.03)
+        return (
+          'Slew ' +
+          (a > 0 ? 'left ' : 'right ') +
+          Math.round(Math.abs(a) / rad) +
+          '° with ' +
+          key('R / F', 'Slew') +
+          '.'
+        )
+      const delta = (t.stick ?? 0) - s.stick
+      if (Math.abs(delta) > 0.055)
+        return (
+          key(delta > 0 ? 'Extend (I)' : 'Pull in (U)', delta > 0 ? 'Extend' : 'Pull in') +
+          ' to ' +
+          Math.round((t.stick ?? 0) * 100) +
+          '% · Now ' +
+          Math.round(s.stick * 100) +
+          '%'
+        )
+      if (s.curl < 0.32 || s.curl > 0.46)
+        return 'Set tip near 40% · ' + key(s.curl < 0.32 ? 'X' : 'Z', s.curl < 0.32 ? 'Tip' : 'Curl')
+      return (
+        'Lower with ' +
+        key('Q', 'Lower') +
+        ', pull in with ' +
+        key('U', 'Pull in') +
+        ' and curl with ' +
+        key('Z', 'Curl') +
+        '.'
+      )
+    }
+    if (s.fill > 0 && s.curl > 0.17 && p === 1)
+      return 'Curl back for transport with ' + key('Z', 'Curl') + '.'
+    if (s.loaded && p <= 2 && s.lift < 0.53)
+      return 'Raise clear with ' + key('E', 'Raise') + ' · Aim for 68% arm.'
+    if (p === 2 && Math.abs(s.stick) > 0.09)
+      return (
+        'Centre the stick with ' +
+        key(s.stick > 0 ? 'U' : 'I', s.stick > 0 ? 'Pull in' : 'Extend') +
+        ' before swinging.'
+      )
+    if (p === 3) return 'Stop the swing and hold ' + key('X', 'Tip') + ' until empty.'
+  }
   if (s.parked) return 'Parking brake on · ' + key('K', 'Park') + ' to release.'
   const signal = trafficHint(s, touch)
   if (signal) return signal
   if (m.kind === 'mixer') return mixerHint(s, key)
   if (m.heel) {
-    if (s.place === 'dispatch' && p === 2) {
-      if (s.distance > 2) return 'Drive out through the centre shutter.'
+    if (s.flatbed && p === 2) {
+      if (s.distance > 2)
+        return s.job ? 'Line up with the rear of the lorry.' : 'Drive out through the centre shutter.'
       if (s.height < 1.33) return 'Stop and raise to 1.40 m.'
       return s.near ? 'Lower onto the flatbed.' : 'Creep forward over the bed.'
     }
@@ -170,7 +258,8 @@ export function hint(s, touch) {
             : 'Travel in to the pad.'
           : 'Let the load settle.'
     const target = Math.atan2(-s.goal.x, -s.goal.z)
-    const angle = Math.atan2(Math.sin(target - s.slew), Math.cos(target - s.slew)) / rad
+    const bearing = Math.atan2(-s.head.x, -s.head.z)
+    const angle = Math.atan2(Math.sin(target - bearing), Math.cos(target - bearing)) / rad
     if (Math.abs(angle) > 4)
       return 'Slew ' + (angle > 0 ? 'left' : 'right') + ' another ' + Math.round(Math.abs(angle)) + '°.'
     const inward = Math.hypot(s.goal.x, s.goal.z) < Math.hypot(s.head.x, s.head.z)
@@ -179,6 +268,12 @@ export function hint(s, touch) {
     return m.kind === 'boom'
       ? (inward ? 'Raise' : 'Lower') + ' the boom to adjust radius.'
       : (inward ? 'Retract' : 'Extend') + ' the trolley to align.'
+  }
+  if (s.clay && s.phase === 2 && s.job) {
+    const a = Math.atan2(Math.sin(s.job.swing - s.slew), Math.cos(s.job.swing - s.slew))
+    return Math.abs(a) > 0.1
+      ? 'Slew ' + (a > 0 ? 'left ' : 'right ') + Math.round(Math.abs(a) / rad) + '° toward the skip.'
+      : 'Centre the bucket over the skip.'
   }
   if (m.kind === 'tipper')
     return [
@@ -219,12 +314,30 @@ export function hint(s, touch) {
 export function mapDraw(c, s, big) {
   const w = 440,
     h = 358,
-    scale = big ? (s.m.heel ? 7 : 4.25) : s.m.pivot ? 11 : s.m.heel ? 13 : 8.3
+    scale = big
+      ? s.job
+        ? s.job.park
+          ? 4.23
+          : s.job.type === 'air'
+            ? 7.2
+            : 9.3
+        : s.m.heel
+          ? 7
+          : 4.25
+      : s.m.pivot
+        ? 11
+        : s.m.heel
+          ? 13
+          : 8.3
   c.setTransform(1, 0, 0, 1, 0, 0)
   c.clearRect(0, 0, w, h)
   c.translate(w / 2, h / 2)
   c.scale(scale, scale)
-  c.translate(big ? 0 : -s.x, big ? 0 : -s.z + (s.m.pivot ? 4.5 : 3))
+  const air = s.job?.type === 'air'
+  c.translate(
+    big ? 0 : air ? -s.head.x : -s.x,
+    big ? (air ? 11 : 0) : air ? -s.head.z : -s.z + (s.m.pivot ? 4.5 : 3),
+  )
   c.lineWidth = 1 / scale
   c.strokeStyle = '#ffffff15'
   c.beginPath()
@@ -281,7 +394,56 @@ export function mapDraw(c, s, big) {
     c.stroke()
   }
   const a = s.m.pivot ? s.hook : s,
-    p = s.target
+    p = checkpoint(s) || s.target
+  function label(point, text, fill) {
+    dot(point, 12, fill)
+    c.save()
+    c.translate(point.x, point.z)
+    c.scale(1 / scale, 1 / scale)
+    c.fillStyle = '#131c24'
+    c.font = '900 17px Arial'
+    c.textAlign = 'center'
+    c.fillText(text, 0, 6)
+    c.restore()
+  }
+  if (s.job) {
+    const j = s.job
+    if (j.gates.length && !j.delivered) {
+      c.strokeStyle = '#84cfdd95'
+      c.lineWidth = 3 / scale
+      c.beginPath()
+      const start = j.start || s.source
+      c.moveTo(start.x, start.z)
+      for (const g of j.gates) c.lineTo(g.x, g.z)
+      c.lineTo(s.goal.x, s.goal.z)
+      c.stroke()
+      j.gates.forEach((g, i) => {
+        const color = i < j.next ? '#6ce4b7' : '#9dc8de'
+        if (big && g !== p) label(g, i + 1, color)
+        else dot(g, 7, color)
+      })
+    }
+    for (const x of j.strips || []) {
+      c.fillStyle = x === s.source.x ? '#fec74d9d' : '#8a9da7'
+      c.fillRect(x - 1.5, -12, 3, 12)
+    }
+    for (const { base } of j.stations || []) dot(base, 7, '#8fb6ce', true)
+    if (s.clay?.sand) {
+      for (const path of [1, 2]) {
+        const row = j.cuts.filter((q) => q.path === path)
+        c.beginPath()
+        for (const q of row) c.lineTo(q.x, q.z)
+        c.strokeStyle = '#f3dbc1'
+        c.lineWidth = 3 / scale
+        c.stroke()
+      }
+    }
+    for (const [i, q] of (j.cuts || []).entries()) dot(q, 5, i < j.round ? '#6ce4b7' : '#8fb6ce')
+    if (j.park && j.park !== p) {
+      if (big) label(j.park, 'P', '#76d6d6')
+      else dot(j.park, 8, '#76d6d6', true)
+    }
+  }
   c.beginPath()
   c.moveTo(a.x, a.z)
   c.lineTo(p.x, p.z)
@@ -305,15 +467,36 @@ export function mapDraw(c, s, big) {
   for (const a of s.cones) dot(a, 2.4, a.struck ? '#f0432e' : '#ffa354')
   dot(s.goal, 12, '#ffbe253d', true)
   dot(s.goal, 6, '#ffc53a', true)
+  if (s.job && big && s.goal !== p && !s.job.delivered) label(s.goal, 'B', '#ffc53a')
   dot(p, 24, '#ffbd2836')
   dot(p, 14, '#ffd463')
   dot(p, 9, '#e59600')
+  if (s.job) {
+    c.save()
+    c.translate(p.x, p.z)
+    c.scale(1 / scale, 1 / scale)
+    c.fillStyle = '#152120'
+    c.font = '900 21px Arial'
+    c.textAlign = 'center'
+    const tag = s.job.delivered
+      ? 'P'
+      : checkpoint(s)
+        ? s.job.approach
+          ? 'A'
+          : s.job.next + 1
+        : p === s.goal
+          ? 'B'
+          : 'A'
+    c.fillText(tag, 0, 7)
+    c.restore()
+  }
   if (s.m.rig === 'air') {
     dot(s.hook, 5, '#ffa621')
     c.translate(s.head.x, s.head.z)
   } else c.translate(a.x, a.z)
   c.rotate(-(s.m.rig === 'air' ? s.heading : s.m.pivot ? s.slew : s.yaw))
-  c.scale(1 / scale, 1 / scale)
+  const size = big && s.job?.park ? 0.57 : 1
+  c.scale(size / scale, size / scale)
   c.beginPath()
   c.arc(0, 0, 28, 0, Math.PI * 2)
   c.fillStyle = '#5da6d948'
@@ -333,9 +516,13 @@ export function mapDraw(c, s, big) {
 
 export class FX {
   init() {
-    if (this.a) return this.a.resume()
+    if (this.a) {
+      if (this.a.state === 'suspended') this.a.resume().catch(() => {})
+      return
+    }
     if (!globalThis.AudioContext) return
     const a = (this.a = new AudioContext())
+    if (a.state === 'suspended') a.resume().catch(() => {})
     this.mixer = a.createGain()
     this.mixer.gain.value = 0
     this.mixer.connect(a.destination)
@@ -360,6 +547,7 @@ export class FX {
     const samples = buffer.getChannelData(0)
     for (let i = 0; i < samples.length; i++) samples[i] = 2 * Math.random() - 1
     const source = a.createBufferSource()
+    this.noise = buffer
     source.buffer = buffer
     source.loop = true
     const noise = (type, Q) => {
@@ -389,13 +577,25 @@ export class FX {
   set(on, s, k) {
     if (!this.a) return
     const t = this.a.currentTime
-    this.mixer.gain.setTargetAtTime(on ? 0.24 : 0, t, 0.05)
+    if (this.enabled !== on) {
+      this.mixer.gain.setTargetAtTime(on ? 0.24 : 0, t, 0.025)
+      this.enabled = on
+    }
+    if (s?.impacts)
+      for (const kind in s.impacts) {
+        const hit = s.impacts[kind]
+        if (hit.heard) continue
+        hit.heard = true
+        if (on && s.time - hit.time < 0.25) playImpact(this.a, this.mixer, this.noise, hit)
+      }
     if (!on) return
+    if (this.nextUpdate > t) return
+    this.nextUpdate = t + 0.024
     const v = Math.abs(s.speed),
       p = s.profile,
       electric = p.engine !== 'diesel'
     const motion = Math.min(1, v / (s.m.speed || 1) + s.effort * 0.34 + Math.abs(s.turn) * 0.31)
-    const pump = Math.min(1, s.pump)
+    const pump = s.event ? 0 : Math.min(1, s.pump)
     const rpm = p.pulse * (1 + motion * 1.12 + pump * 0.39 + (s.vibration || 0) * 0.19)
     const run = ([o, g], f, vol) => {
       o.frequency.setTargetAtTime(f, t, 0.06)
@@ -432,7 +632,7 @@ export class FX {
       proximity = traffic?.active
         ? (Math.min(1, traffic.speed) * 4) / (4 + Math.hypot(s.x - traffic.x, s.z - traffic.z))
         : 0
-    const rain = s.weather === 'rain' ? (s.m.heel ? 0.2 : 1) : 0
+    const rain = s.weather === 'rain' || s.weather === 'squall' ? (s.m.heel ? 0.2 : 1) : 0
     const steel = s.surface === 'steel',
       roll = Math.min(1, v / 3)
     run(this.passing, (s.m.heel ? 152 : 62) + proximity * 14, proximity * 0.22)
@@ -442,6 +642,11 @@ export class FX {
       steel ? 860 : 280 + v * 50,
       (steel ? 0.32 : s.m.heel ? 0.07 : 0.23) * roll + Math.min(0.55, s.impact) + 0.18 * (s.spill || 0),
     )
-    run(this.hiss, 1200 + pump * 410, 0.027 * pump + (0.16 * s.slip + 0.057 * s.wetness) * roll)
+    const cut = s.clay ? Math.min(1, s.clay.cutRate / s.clay.capacity) : 0
+    run(
+      this.hiss,
+      cut ? (s.clay.sand ? 1380 : 470) : 1200 + pump * 410,
+      0.027 * pump + (0.16 * s.slip + 0.057 * s.wetness) * roll + 0.19 * cut,
+    )
   }
 }

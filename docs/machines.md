@@ -1,10 +1,48 @@
 # Yard Shift machine guide
 
-[Back to Yard Shift](../README.md) · [Lift trucks](#lift-trucks) · [Cranes](#cranes) · [Construction](#construction) · [Access lifts](#access-lifts)
+[Back to Yard Shift](../README.md) · [Lift trucks](#lift-trucks) · [Cranes](#cranes) · [Heavy lift projects](#heavy-lift-projects) · [Construction](#construction) · [Access lifts](#access-lifts)
 
 All figures describe the simulation. Never use them to select equipment, plan a lift or set real operating limits.
 
+## Full shifts
+
+Choose one of the 48 machines with **Full shifts** and pick a job. The 388 shifts sit alongside 232 short practice drills. Open the site map for an overview. Amber marks the current target. The line between targets is a guide, so you can swing wide, reverse and reposition.
+
+| Job | How to finish |
+| --- | --- |
+| Pallets and bulk freight | Collect the load, take the chassis through the numbered gates and deliver at B. At STOP, hold still. At HORN, stop and press **B**. Stow the attachment, stop in P and set the brake with **K** or **Aux → Park**. |
+| Concrete | Reverse through the gates. Centre the truck on the yellow line and aim the chute into the form. Pour, stow and pull forward to P. |
+| Cranes and sling loads | Carry the hook over each numbered circle at or above the indicated height. At HOLD, steady the load. Lower onto B and release. For tandem lifts, level the two hoists with **U / I**. |
+| Excavation | Cut the marked pocket, swing over the skip, empty the bucket and reset it for the next cut. In sand, follow both marked paths from far to near. Aim with **R / F**, set the stick with **U / I**, then [lower and curl](#bucket-control). The two sand shifts require 60% of a bucket per section. |
+| Roadworks | Finish the highlighted strip. Stop, raise the blade or turn off vibration, then return to A for the next pass. |
+| Access platforms | Centre the chassis on A. Hold the platform at each active fitting for one second. Stow before changing bases and after the last fitting. |
+
+Switch Helper off to keep the objectives while removing guided restrictions. The site map and physical markers stay available.
+
+## Challenges
+
+The 48 machines with **Challenges** each have ten assignments. The 480 jobs share layouts by machine family. Loads, reach and controls depend on the machine. All times, speeds and tolerances below are game objectives.
+
+| Machine | What to practise |
+| --- | --- |
+| Lift trucks, loaders, tippers and mixers | Enter marked speed zones at 4.3 km/h or below and keep rolling. Stop on the scale, sound the horn at crossings and park after unloading. |
+| Cranes | Control radius or trolley travel. Meet the height at each ring, steady the load twice and place it on the destination. Level tandem hoists, allow for deck motion afloat or manage sling lag in flight. |
+| Excavators | Follow two marked paths, each with four or five sections. The job sets a target between 55% and 66% of a bucket per section. Partial deliveries add up. |
+| Dozers and rollers | Work four to seven strips in order. Approach each pass with the blade raised or vibration off. |
+| Access lifts | Reach five to seven inspection points. Hold within the target for 1.4 or 1.8 seconds and stow between bases. |
+
+### Bucket control
+
+1. Set **Tip** near 40% with **X / Z**. Aim with **R / F**. Press **I** to extend the stick forward and **U** to pull it back. **Extend** and **Pull in** are on the main touch panel. On a gamepad, use D-pad up and down.
+2. Lower with **Q** until the teeth meet the bank. Hold **Q + Z** to curl through it or draw the stick in with **U**. On touch, use **Lower** and **Curl**. Lowering alone leaves the bucket empty.
+3. Raise with **E** to about 68% arm travel. Centre the stick and slew to the skip. Watch the bucket tip and the material inside.
+4. Let rotation settle. Use **X** to tip. A partial tip can leave a smaller load. Material outside the skip earns no credit. Open the gauges to compare cut, carried, spilled and delivered volumes.
+
+For real equipment, consult the relevant guidance on [excavator movement and visibility](https://www.hse.gov.uk/construction/safetytopics/excavators.htm), [forklift load handling](https://www.osha.gov/etools/powered-industrial-trucks/operating-forklift/load-handling) and [crane operation](https://www.osha.gov/laws-regs/regulations/standardnumber/1926/1926.1417).
+
 ## Controls
+
+Press **V** or tap the speaker for machine and impact sounds. After an incident, the camera stays on the machine as it settles. The report opens after the pause.
 
 | Action | Input |
 | --- | --- |
@@ -15,7 +53,8 @@ All figures describe the simulation. Never use them to select equipment, plan a 
 | Show live instruments | **T** or tap the gauges |
 | Cycle cameras · inspect the frame, cab or tool | **C** · **1**, **2**, **3** |
 | Orbit and zoom | Drag, then scroll or pinch |
-| Change daylight, dusk or rain | **4** or the weather button |
+| Cycle daylight, dusk, rain, wind and wind with rain | **4** or the weather button, except in fixed conditions |
+| Hide or restore the drill, site map and instruments | **7** or the eye button |
 | Precision control · brake · parking brake | **Shift** · **Space** · **K** when stopped |
 | Horn · work lights · sound | **B** · **N** · **V** |
 | Extra touch controls | **Aux** opens the second control bank |
@@ -54,6 +93,31 @@ Try **Load a flatbed** to carry a pallet from the warehouse to the truck. Use th
 | Pivot A20 | Articulated narrow-aisle truck | The mast and front axle turn about the centre joint. Align the forward section before inserting the forks. |
 
 ## Cranes
+
+### Heavy lift projects
+
+| [Apex LC 700 · The final blade](https://mtsk-studio.github.io/Yard-Shift/#summit700/1) | [Highline TC 550 · First rooftop girder](https://mtsk-studio.github.io/Yard-Shift/#highline/1) |
+|:---:|:---:|
+| [![Lifting yoke positioned around the turbine blade](previews/blade-yoke.webp)](https://mtsk-studio.github.io/Yard-Shift/#summit700/1) | [![Hydraulic climbing frame and section-feed rails on the tied mast](previews/climbing-frame.webp)](https://mtsk-studio.github.io/Yard-Shift/#highline/1) |
+
+Both cranes have ten projects. In **Pause**, choose **From pickup** or **Final connection** for an unscored rehearsal. Project 9 fixes the wind conditions and project 10 adds rain.
+
+| In the simulator | Keyboard input |
+| --- | --- |
+| Slew, hoist and turn the load | **A / D** to slew, **E / Q** to raise or lower, **X / Z** to yaw |
+| Fine control | Hold **Shift** for creep or **Space** to brake and damp swing |
+| Rig and release | **G** operates the yoke or slings. After fastening, lower with **Q** until the line is slack, then release with **G**. |
+| Inspect | **1** carrier or climbing frame, **2** boom head or trolley, **3** blade flange or girder seat |
+| Cab and work cameras | **0** switches between the exterior and seat. **9** returns to the work view. |
+| Transit | **8** toggles 4× time during clear vertical hoists. |
+
+On a touchscreen, tap the highlighted action for a short movement or hold it for a continuous one. The cab display shows load demand, radius and hook height.
+
+**Apex LC 700** · Use **W / S** to change the boom angle. **R / F** rolls the blade around its long axis to match the orange pitch marks. Engage the guides with **J**, feed the studs with **R** and tighten each group with **J**. Try [Crosswind approach](https://mtsk-studio.github.io/Yard-Shift/#summit700/9).
+
+**Highline TC 550** · Raise the collar with **E**, feed the section with **R** and seat it with **Q**. Pin the sides with **A** and **D**, retract the rails with **F** and confirm with **J**. Move the trolley with **R / F**. At the roof, engage the guides with **J**, seat the girder with **Q** and bolt both ends with **A** and **D**. Try [Crown steel](https://mtsk-studio.github.io/Yard-Shift/#highline/10).
+
+### Yard and building cranes
 
 Use **E / Q** to hoist or lower and **G** to attach or release. Watch the slack line as the load comes off the ground. **J** or **Aux → Jacks** operates the stabilisers on Atlas, Summit, Meridian and Mantis. These four start on their jacks.
 
@@ -114,7 +178,7 @@ The ship stays moored. **List** shows sideways lean, **trim** shows fore-and-aft
 
 Use **W / S** and **A / D** for travel and steering. Use **E / Q** for lift, **X / Z** for curl or blade pitch and **R / F** for excavator slew. On the roller use **F** for vibration and **J** for amplitude.
 
-- **Wet clay excavation** · Lower the bucket with **Q**, adjust the stick with **U / I**, then lift and slew towards the skip.
+- **Wet clay excavation** · Use **Q + Z** to lower and curl through the bank. Clay releases later in the tip than dry sand.
 - **Concrete delivery** · Reverse the Transit MX 8 with **S**. Extend the chute with **E** and swing it with **R / F**. **X** reverses the drum to pour, **Z** mixes and **Q** stows the chute.
 
 | Machine | Drive | Speed cap in km/h | Response in the simulator |

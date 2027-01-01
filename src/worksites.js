@@ -1,9 +1,14 @@
+import { makeBank } from './soil.js'
+import { jobStart, jobSite } from './jobs.js'
 import { initSpecial, seaMotion } from './lift-motion.js'
 import { incident } from './balance.js'
 import { accessPose, initAccess } from './access.js'
-const { sin, cos, abs, min, max, hypot, round, sqrt } = Math
+const { sin, cos, abs, min, max, hypot } = Math
 export const locations = {
   warehouse: 'Warehouse 01',
+  transfer: 'South freight exchange',
+  rigging: 'Lifting yard 02',
+  roadbed: 'Roadworks depot',
   site: 'Civil works',
   dispatch: 'Dispatch hall → flatbed',
   freight: 'Outdoor freight depot',
@@ -16,6 +21,8 @@ export const locations = {
   terminal: 'Transit terminal',
 }
 export function siteFor(m, i) {
+  if (m.project) return m.project
+  if (i >= jobStart(m)) return jobSite(m, i - jobStart(m))
   if (m.access) return i === 1 ? 'terminal' : 'facade'
   if (m.rig === 'air') return 'airfield'
   if (m.rig === 'float') return 'port'
@@ -86,6 +93,7 @@ export function prepareSite(s) {
   if (m.rig === 'float') s.berths = [{ ...s.source }, { ...s.goal }]
   if (m.access) initAccess(s)
   if (s.place === 'dispatch') {
+    s.flatbed = true
     s.shelf = 1.18
     s.goal.y = s.shelf
     s.goal.z = -11.25
@@ -97,8 +105,14 @@ export function prepareSite(s) {
     s.goal.y = s.deck
     s.steps[2] = 'Lift onto the first floor'
   }
+  if (m.kind === 'excavator' && s.place === 'site') {
+    s.clay = makeBank(s, true)
+    s.steps[0] = 'Cut into the sand bank'
+    s.strips = s.strips.filter((strip) => Math.abs(strip.z - s.clay.z) > 3.85)
+  }
   if (s.place === 'mud') {
-    s.clay = makeClay(s)
+    s.clay = makeBank(s, s.extended && s.level - jobStart(m) >= 8)
+    s.strips = []
     s.hopper = true
     s.goal.y = 0.77
     s.radius = 1.33
@@ -119,7 +133,7 @@ export function siteObstacles(s) {
     for (const x of [-25.88, 25.88]) add(x, -9.5, 0.18, 45.18, 0.944, 'Apron posts')
     add(-12.6, -14.3, 0.64, 0.64, 5.34, 'Windsock mast')
   }
-  if (s.shelf && s.place !== 'dispatch') {
+  if (s.shelf && !s.flatbed) {
     const z = s.goal.z
     for (const x of [-1.45, 1.45])
       for (const d of [-0.51, 0.51]) add(x, z + d, 0.144, 0.177, 3.31, 'Shelf upright')
@@ -135,19 +149,21 @@ export function siteObstacles(s) {
     for (const d of [-0.51, 0.51])
       s.solids.push({ x: 0, z: z + d, w: 2.87, d: 0.091, h: 3.13, bottom: 2.99, tag: 'Shelf beam' })
   }
-  if (s.place === 'dispatch') {
+  if (s.job) s.solids.push(...s.job.blocks)
+  if (s.flatbed) {
     s.solids.push({ x: 0, z: -14.42, w: 2.53, d: 7.9, h: 1.176, bottom: 0.288, tag: 'Flatbed' })
     for (const side of [-1, 1])
       for (const dz of [1.454, 2.76]) add(side * 1.027, -14.42 + dz, 0.43, 0.916, 0.92, 'Lorry tyre')
     add(0, -19.5, 2.58, 2.43, 3.53, 'Lorry cab')
-    for (const k of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        add(k * 8.85, 1 + i * 6.5, 2.62, 6.12, 2.65, 'Container')
-        add(k * 11, -9 - i * 6.5, 2.62, 6.12, 2.65, 'Container')
+    if (s.place === 'dispatch')
+      for (const k of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          add(k * 8.85, 1 + i * 6.5, 2.62, 6.12, 2.65, 'Container')
+          add(k * 11, -9 - i * 6.5, 2.62, 6.12, 2.65, 'Container')
+        }
+        add(k * 8, -4, 8, 0.27, 7, 'Dispatch wall')
+        add(k * 12, 9, 0.28, 26, 7, 'Dispatch wall')
       }
-      add(k * 8, -4, 8, 0.27, 7, 'Dispatch wall')
-      add(k * 12, 9, 0.28, 26, 7, 'Dispatch wall')
-    }
   }
   if (s.place === 'erection') {
     const x = s.goal.x,
@@ -158,7 +174,7 @@ export function siteObstacles(s) {
     add(x, z, 5.45, 5.35, s.deck - 0.03, 'Building slab')
   }
   if (s.m.access) {
-    const z = min(s.goal.z - 1.44, -2.5)
+    const z = s.job?.wall ?? min(s.goal.z - 1.44, -2.5)
     add(0, z - 0.4, 24, 0.8, 21, 'Facade')
   }
   if (s.place === 'terminal' || s.place === 'facade') {
@@ -178,50 +194,6 @@ export function siteObstacles(s) {
   if (s.place === 'freight')
     for (const side of [-1, 1])
       for (let i = 0; i < 3; i++) add(side * 8, -10 + i * 8.1, 2.6, 6.1, 2.65 * ((i % 2) + 1), 'Container')
-}
-function makeClay(s) {
-  const n = 39,
-    step = 0.16,
-    soil = { x: s.source.x, z: s.source.z, n, step, heights: [], version: 0, volume: 0 }
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++) {
-      const d = hypot(i - 19, j - 19)
-      soil.heights.push(0.012 + max(0, 1 - (d * d) / 345) * (0.91 + 0.057 * sin(i * 0.9) * cos(j * 0.66)))
-    }
-  return soil
-}
-export function digClay(s, dt, dir) {
-  const b = s.clay
-  if (!b || s.loaded) return false
-  const x = (s.tool.x - b.x) / b.step + 19,
-    z = (s.tool.z - b.z) / b.step + 19
-  const volume = s.mass / 1750
-  if ((dir < 0 || s.stickV < -0.02 || s.curlV > 0.02) && s.tool.y < 1.1) {
-    let cut = 0
-    for (let i = max(0, round(x) - 5); i < min(b.n, round(x) + 6); i++)
-      for (let j = max(0, round(z) - 5); j < min(b.n, round(z) + 6); j++) {
-        const index = j * b.n + i
-        const h = b.heights[index],
-          blade = s.tool.y + 0.012 + 0.009 * ((x - i) ** 2 + (z - j) ** 2)
-        const remove = min(
-          max(0, h - blade),
-          dt * (0.37 + abs(s.stickV) * 0.33),
-          max(0, (volume - b.volume - cut) / b.step ** 2),
-        )
-        b.heights[index] -= remove
-        cut += remove * b.step ** 2
-      }
-    if (cut > 0) {
-      b.version++
-      b.volume += cut
-      s.fill = min(1, b.volume / volume)
-    }
-  }
-  if (s.fill >= 0.97 || (s.fill > 0.15 && dir > 0)) {
-    s.loaded = true
-    s.phase = 1
-  }
-  return true
 }
 export function specialMotion(s, dt, axis) {
   const m = s.m

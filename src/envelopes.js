@@ -280,6 +280,15 @@ export function workContact(s) {
           finish = place([offset, ...a.end.slice(1)])
         if (segment(s, start, finish, 0.162, 0.223, 'Loader arm')) return true
       }
+    if (dig) {
+      const heel = point(s, a.heel)
+      const width = s.m.id === 'cobalt' ? 0.932 : 1.087
+      return (
+        segment(s, end, heel, width, 0.172, 'Bucket back') ||
+        segment(s, heel, s.tool, width, 0.105, 'Bucket cutting edge') ||
+        segment(s, end, s.tool, width, 0.095, 'Bucket side plates')
+      )
+    }
     return segment(s, end, s.tool, q.tool, 0.142, 'Bucket shell')
   }
   if (m.kind === 'roller')

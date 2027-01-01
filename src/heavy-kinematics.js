@@ -50,8 +50,10 @@ export function attachment(m, s) {
     const elbow = add(start, pitch([0, 0, -arm], a)),
       end = add(elbow, pitch([0, 0, -stick], b))
     const lip = [0, -0.77 * scale, 0.71 * scale]
-    const c = curl * Math.min(1.7, Math.max(0, (end[1] - 0.78 * scale) * 2))
-    return { start, arm, stick, elbow, end, lip, a, b, c, yaw, tip: turn(add(end, pitch(lip, c)), yaw) }
+    // Bucket cylinder acts independently, including when the teeth are grounded.
+    const c = -0.45 + 2.16 * curl + 0.18 * (b + 1.36)
+    const heel = turn(add(end, pitch([0, -0.77 * scale, 0], c)), yaw)
+    return { start, arm, stick, elbow, end, lip, a, b, c, yaw, heel, tip: turn(add(end, pitch(lip, c)), yaw) }
   }
   if (m.kind === 'dozer') {
     const start = [0, 0.79, -0.01],

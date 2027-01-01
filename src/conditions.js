@@ -5,7 +5,7 @@ const { sin, cos, abs, min, max, hypot, exp } = Math
 const clip = (v, min, max) => Math.max(min, Math.min(max, v))
 export function prepareConditions(s) {
   const m = s.m
-  s.special = s.level === (m.heel ? 4 : 3)
+  s.special = !s.extended && s.level === (m.heel ? 4 : 3)
   s.weather = 'day'
   s.wind = { x: 0, z: 0 }
   s.wetness = s.slip = s.density = s.displaced = s.impact = s.hornTime = 0
@@ -55,9 +55,22 @@ export function prepareConditions(s) {
 export function outside(s, dt) {
   const m = s.m,
     t = s.time
-  s.wetness = s.clay ? 0.85 : m.heel && s.place === 'warehouse' ? 0 : s.weather === 'rain' ? 1 : 0
+  const rain = s.weather === 'rain' || s.weather === 'squall'
+  s.wetness = s.clay?.sand
+    ? rain
+      ? 0.73
+      : 0.11
+    : s.clay
+      ? 0.85
+      : m.heel && s.place === 'warehouse'
+        ? 0
+        : rain
+          ? 1
+          : 0
   const blow = m.heel ? 0 : s.special && m.pivot ? 6.3 : s.wetness ? 4.85 : s.weather === 'dusk' ? 1.82 : 0
-  const gust = blow * (1 + 0.27 * sin(0.91 * t) + 0.112 * sin(t * 2.24))
+  const gust =
+    (s.weather === 'wind' ? 7.2 : s.weather === 'squall' ? 9.1 : blow) *
+    (1 + 0.27 * sin(0.91 * t) + 0.112 * sin(t * 2.24))
   s.wind.x = gust * cos(0.47 * sin(t * 0.29) + 0.12)
   s.wind.z = gust * sin(0.47 * sin(t * 0.29) + 0.12)
   s.impact = max(0, s.impact - 2.2 * dt)
@@ -70,19 +83,29 @@ export function outside(s, dt) {
   for (const side of [-1, 1]) {
     const x = s.x + side * sin(s.yaw) * m.wheelbase * 0.5,
       z = s.z + side * cos(s.yaw) * m.wheelbase * 0.5
-    for (const a of s.strips) if (abs(x) < a.width * 0.5 && abs(z - a.z) < a.depth * 0.5) steel += 0.5
+    let onSteel = s.strips.some((a) => abs(x) < a.width * 0.5 && abs(z - a.z) < a.depth * 0.5)
+    // The scale has a steel surface aligned with the gate, not the world axes.
+    if (s.job?.plates)
+      for (const plate of s.job.plates) {
+        const dx = x - plate.x,
+          dz = z - plate.z
+        onSteel ||=
+          abs(dx * cos(plate.yaw) - dz * sin(plate.yaw)) < 2.64 &&
+          abs(dx * sin(plate.yaw) + dz * cos(plate.yaw)) < 3.15
+      }
+    if (onSteel) steel += 0.5
   }
   const soil =
     (m.kind === 'roller' || m.kind === 'dozer') && abs(s.x - s.goal.x) < 1.65 && s.z < 1 && s.z > -13
   s.surface = steel ? 'steel' : soil ? 'soil' : m.heel ? 'concrete' : 'gravel'
   const tracks = ['strata', 'bobtail', 'ridge'].includes(m.id)
-  const base = s.clay ? 0.56 : m.heel ? 1 : soil ? 0.81 + 0.13 * s.density : 0.95
+  const base = s.clay?.sand ? 0.71 : s.clay ? 0.56 : m.heel ? 1 : soil ? 0.81 + 0.13 * s.density : 0.95
   s.grip = clip(
     (base * (1 - steel) + 0.76 * steel) * (1 - s.wetness * (0.35 + 0.21 * steel)) + (tracks ? 0.048 : 0),
     0.31,
     1,
   )
-  if (s.clay) s.surface = 'Wet clay'
+  if (s.clay) s.surface = s.clay.sand ? 'Loose sand' : 'Wet clay'
   if (old !== s.surface && abs(s.speed) > 0.1)
     s.bounceV += Math.min(0.117, 0.046 * abs(s.speed)) * (steel ? 1 : -0.55)
 }

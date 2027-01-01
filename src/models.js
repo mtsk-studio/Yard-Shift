@@ -1,3 +1,4 @@
+import { giantCrane } from './project-cranes.js'
 import { createLift } from './lifts.js'
 import { createHeavy } from './heavy.js'
 import { accessRig } from './access-model.js'
@@ -16,6 +17,7 @@ const build = (m) =>
           : createHeavy(m)
 
 export const modelFor = async (m) => {
+  if (m.project) return giantCrane(m)
   const r = equipment(m, await build(m))
   return m.access || m.variant || ['bridge', 'tandem'].includes(m.rig) ? surfaceFinish(m, r) : r
 }

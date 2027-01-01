@@ -23,7 +23,7 @@ export function initMix(s) {
   s.chuteYaw = s.chuteRate = s.drumAngle = s.poured = s.mixLoss = s.slump = s.slumpV = s.mixLag = 0
   s.rpm = 2.4
   s.goal.z = -6
-  s.goal.x = [0, 1.44, -1.25, 0, 0][s.level]
+  s.goal.x = [0, 1.44, -1.25, 0, 0][s.level] ?? 0
   s.radius = 0.83
   s.steps = [
     'Align the rear with the form',
@@ -40,7 +40,9 @@ export function updateMix(s, dt, axis, k) {
   const prev = [s.chuteYaw, s.lift]
   const f = s.flow
   const flow = !!k.KeyX && !k.KeyZ
-  const permitted = !s.helper ? s.lift > 0.12 : stopped && s.lift > 0.88 && s.distance < s.radius && !s.hold
+  const permitted = !s.helper
+    ? s.lift > 0.12
+    : s.routeReady && stopped && s.lift > 0.88 && s.distance < s.radius && !s.hold
   if (lock && (dir || swing || flow)) s.warn('Stop before deploying the chute')
   const stowing = dir < 0
   const folding = stowing && abs(s.chuteYaw) < 0.025
@@ -101,13 +103,17 @@ export function updateMix(s, dt, axis, k) {
     ? 3
     : permitted
       ? 2
-      : s.lift > 0.03 || Math.hypot(s.x - s.goal.x, s.z - 6.21 - s.goal.z) < 2.08
+      : s.lift > 0.03 ||
+          (s.job?.alignment
+            ? Math.hypot(s.x - s.job.alignment.x, s.z - s.job.alignment.z) < 0.74
+            : Math.hypot(s.x - s.goal.x, s.z - 6.21 - s.goal.z) < 2.08)
         ? 1
         : 0
   if (!s.loaded && s.lift === 0 && abs(s.chuteYaw) < 0.025 && stopped) s.finish()
 }
 export function mixerHint(s, key) {
   if (!s.loaded) return 'Hold ' + key('Q', 'Stow') + ' to centre and retract.'
+  if (s.phase === 0 && s.job?.alignment) return 'Reverse to the yellow stop line. Centre the truck.'
   if (s.phase === 0) return 'Reverse toward B with ' + key('S', 'Rev') + '. Stop at the form.'
   if (s.phase === 2) return 'Hold ' + key('X', 'Pour') + ' until the drum is empty.'
   if (s.lift < 0.93) return 'Stop, then hold ' + key('E', 'Out') + ' to extend.'

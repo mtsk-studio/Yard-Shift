@@ -1,7 +1,7 @@
 {
   "name": "yard-shift",
   "private": true,
-  "description": "Browser-based machinery practice with 48 machines and 232 drills.",
+  "description": "Browser-based machinery practice with 50 machines and 1,120 drills.",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {

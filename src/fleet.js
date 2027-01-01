@@ -442,6 +442,43 @@ export const access = [
     true,
   ),
 ]
-export const groups = [[...lifts, ...extras], [...cranes, ...specialty], trucks, access]
+// The two project cranes use their own long-line and installation solver.
+export const projects = [
+  {
+    id: 'summit700',
+    name: 'Apex LC 700',
+    project: 'wind',
+    desc: '700 t crawler · Wind turbine installation',
+    note: 'Install a single rotor blade on a locked hub. The lifting yoke controls blade orientation independently of the boom.',
+    kind: 'boom',
+    width: 12.5,
+    length: 16,
+    cab: [-4.7, 6.4, -4.8],
+    pivot: 5.5,
+    capacity: 700000,
+    minExt: 132,
+    maxExt: 132,
+    paint: 0xf5b124,
+    hoist: { kg: 640000, falls: 6, line: 7.32, engine: 'diesel', pulse: 41 },
+  },
+  {
+    id: 'highline',
+    name: 'Highline TC 550',
+    project: 'tower',
+    desc: 'Climbing tower · High-rise construction',
+    note: 'Add a 6 m section to the tied mast, then place and secure rooftop steel. Trolley radius changes the available lifting capacity.',
+    kind: 'tower',
+    width: 3.2,
+    length: 3.2,
+    cab: [-2, 85, -2],
+    pivot: 80,
+    capacity: 40000,
+    minExt: 6,
+    maxExt: 62,
+    paint: 0xf68f18,
+    hoist: { kg: 235000, falls: 4, line: 6.6, engine: 'electric', pulse: 67 },
+  },
+]
+export const groups = [[...lifts, ...extras], [...projects, ...cranes, ...specialty], trucks, access]
 // Preserve saved IDs and existing automated inspection order.
-export const fleet = [...lifts, ...cranes, ...trucks, ...extras, ...specialty, ...access]
+export const fleet = [...lifts, ...cranes, ...trucks, ...extras, ...specialty, ...access, ...projects]

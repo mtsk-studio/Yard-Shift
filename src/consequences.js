@@ -1,3 +1,4 @@
+import { impact as soundImpact } from './impacts.js'
 import { palletContact, rotatePallet, overEdge } from './pallet.js'
 // Local forward is -Z. Forces in N, mass in kg, distances in metres.
 import { incident } from './balance.js'
@@ -66,6 +67,7 @@ export function racksStep(s, dt) {
       r.angle += dt * r.omega
       const limit = 1.365
       if (abs(r.angle) > limit) {
+        if (abs(r.omega) > 0.12) soundImpact(s, 'rack', abs(r.omega) * 2.8, r.mass)
         r.angle = limit * r.sign
         r.omega *= -0.115
       }
@@ -162,6 +164,7 @@ export function fallStep(s, dt) {
   if (p.y <= ground + corner) {
     const impact = abs(b.y)
     p.y = ground + corner
+    if (impact > 0.65 && !inWater) soundImpact(s, 'pallet', impact, s.mass)
     if (impact > 1.1) recordHit(s, impact, s.mass, 'Dropped load')
     b.y = max(0, -b.y * 0.105)
     b.x *= exp(-dt * 4.3)
@@ -181,7 +184,7 @@ export function freePallet(s, dt, dir, landing, prev) {
     q = sin(a)
   // Compare the actual footprint with the deck. An overhanging corner
   // makes contact before the centre of mass has crossed the edge.
-  const truck = s.place === 'dispatch'
+  const truck = s.flatbed
   const mid = truck ? -14.42 : s.goal.z,
     halfX = truck ? 1.265 : 1.445,
     halfZ = truck ? 3.95 : 0.57

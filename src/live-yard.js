@@ -143,7 +143,8 @@ function target(parent, g, s) {
 export function liveYard(parent, s, blob) {
   const g = assembly(parent)
   const road = s.traffic ? traffic(s, parent, g, blob) : null
-  const sock = s.m.heel || s.place === 'port' || s.m.access ? null : windIndicator(parent, g, s)
+  const sock =
+    s.job?.park || s.m.heel || s.place === 'port' || s.m.access ? null : windIndicator(parent, g, s)
   target(parent, g, s)
   if (s.testBlock) {
     const { x, z, w, d, h } = s.testBlock

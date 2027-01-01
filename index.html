@@ -7,12 +7,12 @@
     <title>Yard Shift</title>
     <meta
       name="description"
-      content="Operate 48 machines across 232 interactive drills. Practise pallet handling, crane lifts, excavation and work at height in your browser."
+      content="Operate 50 machines across 1,120 interactive drills. Practise pallet handling, crane lifts, excavation and work at height in your browser."
     />
     <meta property="og:title" content="Yard Shift" />
     <meta
       property="og:description"
-      content="48 machines. 232 drills. One browser-based machinery simulator."
+      content="50 machines. 1,120 drills. One browser-based machinery simulator."
     />
     <meta
       property="og:image"
@@ -57,11 +57,23 @@
         <strong id="title"></strong>
         <div id="step"></div>
         <div id="hint"></div>
+        <div id="alignment" hidden></div>
         <div id="segments"></div>
       </button>
       <button id="map" aria-expanded="false" aria-label="Site map" class="panel" title="Expand map">
         <canvas width="440" height="358"></canvas><small>N</small><b data-i="Expand"></b>
       </button>
+      <button class="panel" id="transit" hidden title="Toggle 4× time during clear vertical travel (8)" aria-pressed="false">Transit 1×</button>
+      <aside id="liftTools">
+        <div id="anemometer"></div>
+        <div id="pitchMeter" title="Pitch rotates the blade around its long axis. Match the orange index to the hub.">
+          <div class="indexDial"><i id="bladeIndex"></i></div>
+          <div>Pitch <strong id="pitchValue"></strong><small id="pitchHint"></small></div>
+        </div>
+        <button id="cabView" aria-pressed="false" title="Cab detail / operator seat (0)">Cab detail</button>
+        <button id="workView" aria-pressed="true" title="Follow the current task (9)">Work view</button>
+      </aside>
+      <button id="liftAction" hidden></button>
       <div id="marker">
         <div><b data-i="Package"></b><span></span></div>
         <i></i>
@@ -71,6 +83,7 @@
         <div id="telemetry" class="panel" hidden></div>
         <button id="gauges" class="panel"></button>
         <div class="cameras">
+          <button id="displayInfo" aria-label="Hide information" class="panel" title="Hide information (7)" aria-pressed="false"><b data-i="Eye"></b></button>
           <button id="camera" aria-label="Cycle camera" class="panel" title="Cycle camera (C)">
             <b data-i="Video"></b><span></span><small>C</small>
           </button>

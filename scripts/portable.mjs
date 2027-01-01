@@ -12,7 +12,7 @@ if (sheet.includes('.woff2)')) throw Error('Missing inline fonts')
 const code = text(root + js[1]).replaceAll('</script', '<\\/script')
 const fleet = {}
 for (const file of readdirSync(root + 'fleet')) fleet[file.slice(0, -5)] = data('fleet/' + file, 'image/webp')
-if (Object.keys(fleet).length !== 48) throw Error('Missing fleet preview')
+if (Object.keys(fleet).length !== 50) throw Error('Missing fleet preview')
 const titan = data('lifts/titan.glb', 'model/gltf-binary')
 copyFileSync('LICENSE', root + 'LICENSE')
 const license = (text('LICENSE') + '\n' + text(root + 'NOTICES.txt')).replaceAll('--', '- -')

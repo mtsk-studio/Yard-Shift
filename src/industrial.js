@@ -303,7 +303,7 @@ export function district(root, s, k, steps) {
     return
   }
   if (m.access) {
-    const z = min(s.goal.z - 1.44, -2.5)
+    const z = s.job?.wall ?? min(s.goal.z - 1.44, -2.5)
     const left = area === 'terminal' ? -6.14 : -8.1
     for (const side of sides) {
       const x = side * 10.126
@@ -410,8 +410,8 @@ export function district(root, s, k, steps) {
   }
   const clay = area === 'mud',
     cut = clay || ['excavator', 'dozer', 'roller'].includes(m.kind) || m.id === 'quarry'
-  if (cut) spoil(p, rand, clay)
-  pineBelt(p, rand, cut)
+  if (cut && area !== 'transfer') spoil(p, rand, clay)
+  pineBelt(p, rand, cut && area !== 'transfer')
   if (m.kind === 'roller' || m.kind === 'dozer') {
     for (const a of sides)
       for (let i = 0; i < 18; i++) {

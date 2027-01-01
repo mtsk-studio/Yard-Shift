@@ -63,6 +63,16 @@ const notes = {
     'The front drum follows the articulated frame. Use creep to keep a steady pace and switch vibration off at the end.',
 }
 export function facts(m) {
+  if (m.project)
+    return (
+      '<div class="machineFacts"><b>' +
+      (m.project === 'wind'
+        ? '132 m lattice boom · 58–72 m blades · 6 falls'
+        : '86 m jib height · 62 m working radius · 4 falls') +
+      '</b><div>' +
+      m.note +
+      '</div></div>'
+    )
   const p = profiles[m.id],
     detail =
       m.rig === 'air'

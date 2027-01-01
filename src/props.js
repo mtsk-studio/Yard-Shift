@@ -1,5 +1,7 @@
+import { courseMarkers } from './course-markers.js'
 import { cargoRig } from './industrial.js'
 import { buildPlace } from './places.js'
+import { soilStream } from './bucket-soil.js'
 import { heap } from './aggregate.js'
 import { liveYard } from './live-yard.js'
 import * as T from 'three'
@@ -152,7 +154,8 @@ export function createProps(s) {
   root.add(cargo)
   const decor = buildPlace(root, s)
   const yard = liveYard(root, s, blob)
-  const walk = s.level === 2 ? walker(root) : null
+  const course = s.job ? courseMarkers(root, s, plane, canvas) : null
+  const walk = !s.job && s.level === 2 ? walker(root) : null
   const paint = (color) => new T.MeshStandardMaterial({ color, roughness: 0.64, metalness: 0.13 })
   const dark = paint(ink),
     steel = paint(0x58616a),
@@ -170,7 +173,9 @@ export function createProps(s) {
         yard()
         landing.visible = false
         pickup.visible = false
-        base.visible = s.helper && !s.inspected
+        course?.()
+        base.position.x = s.source.x
+        base.visible = (s.helper || !!s.job) && !s.inspected
       },
     }
   }
@@ -179,7 +184,7 @@ export function createProps(s) {
     landing.position.y = 0.101
     landing.scale.set(0.69, 0.69, 1)
   }
-  if (s.place === 'dispatch') {
+  if (s.flatbed) {
     landing.position.y = s.shelf + 0.015
     landing.scale.set(0.79, 0.48, 1)
   } else if (s.shelf) {
@@ -311,12 +316,21 @@ export function createProps(s) {
       -6,
     )
   } else {
-    const dirt = paint(0x986c40)
-    gravel = new T.InstancedMesh(new T.DodecahedronGeometry(0.071, 0), dirt, 64)
+    const dirt = paint(s.clay?.sand ? 0xd9ac67 : 0x986c40)
+    gravel = new T.InstancedMesh(
+      s.clay?.sand
+        ? new T.IcosahedronGeometry(0.02, 0)
+        : new T.DodecahedronGeometry(s.clay ? 0.048 : 0.071, 0),
+      dirt,
+      s.clay?.sand ? 3300 : s.clay ? 900 : 64,
+    )
     gravel.frustumCulled = false
     root.add(gravel)
-    if (m.kind !== 'mixer') heap(cargo)
+    if (m.kind !== 'mixer') heap(cargo, !!s.clay?.sand)
   }
+  const flow = s.clay ? soilStream(root, gravel, cargo, s) : null
+  const rollRotation = new T.Quaternion(),
+    rollAxis = new T.Vector3()
   const mix = m.kind === 'mixer'
   let stream, foam
   if (mix) {
@@ -344,6 +358,7 @@ export function createProps(s) {
     update() {
       yard()
       decor()
+      course?.()
       if (walk) walk(s)
       shadow.position.x = s.x
       shadow.position.z = s.z
@@ -356,6 +371,22 @@ export function createProps(s) {
         s.loaded ? (m.pivot ? s.cargoLean : s.loadLean) : s.boxRoll || 0,
         'YXZ',
       )
+      if (m.heel && s.loaded && s.tipAngle > 0) {
+        // Apply the carrier's support-edge transform to the pallet until
+        // actual release, then let the free-load integrator take over.
+        const [x, z] = s.tipDir,
+          c = Math.cos(s.yaw),
+          sn = Math.sin(s.yaw)
+        const wx = c * x + sn * z,
+          wz = c * z - sn * x
+        const p = cargo.position
+        const reach = (p.x - s.x) * wx + (p.z - s.z) * wz - s.pivotDistance
+        const shift = reach * (Math.cos(s.tipAngle) - 1) + p.y * Math.sin(s.tipAngle)
+        p.x += wx * shift
+        p.z += wz * shift
+        p.y = p.y * Math.cos(s.tipAngle) - reach * Math.sin(s.tipAngle) + (s.groundRise || 0)
+        cargo.quaternion.premultiply(rollRotation.setFromAxisAngle(rollAxis.set(wz, 0, -wx), s.tipAngle))
+      }
       if (cable) {
         hook.position.copy(s.hook)
         hook.visible = !s.lineBroken
@@ -395,14 +426,14 @@ export function createProps(s) {
       }
       if (gravel) {
         const spilled = s.spillSite && !s.unloading && !s.done ? s.spillSite : null
-        const origin = spilled || s.tool
-        const dropped = s.unloading || s.done || spilled
-        const fraction = spilled ? s.spilled : 1 - s.fill
+        const origin = spilled || s.job?.unload || s.tool
+        const dropped = s.unloading || s.done || spilled || s.clay?.delivered > 0
+        const fraction = spilled ? s.spilled : s.clay ? Math.min(1.2, s.clay.delivered / 1.88) : 1 - s.fill
         if (dropped)
           cargo.position.set(
-            spilled ? origin.x : s.hopper ? s.goal.x : origin.x,
+            spilled ? origin.x : s.hopper || s.clay ? s.goal.x : origin.x,
             s.hopper ? 0.102 : 0,
-            spilled ? origin.z : s.hopper ? s.goal.z : origin.z,
+            spilled ? origin.z : s.hopper || s.clay ? s.goal.z : origin.z,
           )
         cargo.visible = fraction > 0.001 && (!s.clay || dropped)
         cargo.scale.setScalar(Math.max(0.001, Math.cbrt(fraction)) * (m.kind === 'tipper' ? 1.22 : 0.86))
@@ -412,20 +443,24 @@ export function createProps(s) {
           cargo.scale.set(f * 1.19, f * 0.86, f * (m.kind === 'tipper' ? 2.13 : 1.24))
           cargo.rotation.set(0, s.yaw, 0)
         }
-        gravel.visible = s.spill > 0.001
-        if (gravel.visible) {
+        if (flow) flow(s.clay)
+        else gravel.visible = s.spill > 0.001
+        if (!flow && gravel.visible) {
           const o = new T.Object3D(),
             height = Math.max(0.25, origin.y),
             flight = Math.sqrt(height / 4.905)
-          gravel.count = Math.min(64, Math.ceil(s.spill * (mix ? 105 : 46)))
+          gravel.count = Math.min(
+            gravel.instanceMatrix.count,
+            Math.ceil(s.spill * (s.clay?.sand ? 155 : mix ? 105 : 46)),
+          )
           for (let j = 0; j < gravel.count; j++) {
             const t = (s.time / flight + j * 0.618034) % 1,
               dx = Math.sin(j * 7) * (0.31 + t * 0.58),
               dz = Math.cos(j * 31) * (0.18 + t * 0.48)
             o.position.set(
-              origin.x + dx * (spilled ? 1.72 : 1),
+              origin.x + dx * (spilled ? 1.72 : s.clay?.sand ? 0.72 : 1),
               height * (1 - t * t) + (s.hopper ? 0.11 * t * t : 0),
-              origin.z + dz * (spilled ? 2.3 : 1),
+              origin.z + dz * (spilled ? 2.3 : s.clay?.sand ? 0.49 : 1),
             )
             if (mix)
               o.position.set(
@@ -454,14 +489,23 @@ export function createProps(s) {
         cargo.scale.set(1, Math.min(0.946, Math.max(0.001, s.poured / 8.41)), 1)
       }
       if (progress) {
+        progress.position.x = s.source.x
         progress.scale.y = Math.max(0.001, 1 - s.passes / 12)
         progress.position.z = -6 - s.passes / 2
       }
       pickup.visible =
-        s.helper && !s.clay && !mix && !lane && !s.loaded && !s.done && m.kind !== 'tipper' && s.phase < 2
+        (s.helper || !!s.job) &&
+        !s.clay &&
+        !mix &&
+        !lane &&
+        !s.loaded &&
+        !s.done &&
+        m.kind !== 'tipper' &&
+        s.phase < 2
       pickup.position.x = s.source.x
       pickup.position.z = s.source.z
-      landing.visible = s.helper && (!lane || s.phase === 2)
+      landing.position.x = s.goal.x
+      landing.visible = (s.helper || !!s.job) && !s.job?.delivered && (!lane || s.phase === 2)
       contact.position.x = cargo.position.x
       contact.position.z = cargo.position.z
       contact.visible =

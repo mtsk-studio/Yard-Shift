@@ -146,23 +146,27 @@ export function debris(root, s, low) {
       : drum
         ? s.vibration * min(1.4, abs(s.speed)) * 11
         : gather
-          ? 24
+          ? s.clay
+            ? min(55, s.clay.cutRate * (s.clay.sand ? 154 : 81))
+            : 24
           : min(2, s.spill) * 31
     transfer += dt * rate * (low ? 0.57 : 1)
-    const ang = s.yaw + (drum ? s.steer * 0.78 : 0)
+    const ang = s.yaw + (drum ? s.steer * 0.78 : s.clay ? s.slew : 0)
     while (transfer >= 1) {
       transfer--
-      const x = (rng() < 0.5 ? -1 : 1) * (blade ? 1.38 + rng() * 0.43 : drum ? 1.02 : rng() * 0.83)
+      const x =
+        (rng() < 0.5 ? -1 : 1) *
+        (blade ? 1.38 + rng() * 0.43 : drum ? 1.02 : rng() * (s.clay ? s.clay.width * 0.5 : 0.83))
       const z = blade ? -0.27 : (rng() - 0.5) * 0.46
       eject(
         s.tool.x + x * cos(ang) + z * sin(ang),
         s.tool.z - x * sin(ang) + z * cos(ang),
         x * cos(ang) - sin(ang) * 0.5,
         -x * sin(ang) - cos(ang) * 0.5,
-        1.18,
-        wet * 0.32,
+        s.clay ? 0.45 + min(0.72, s.clay.cutRate * 2) : 1.18,
+        s.clay && !s.clay.sand ? 0.8 : wet * 0.32,
         rng() < 0.42,
-        s.hopper && s.unloading ? 0.72 : 0,
+        s.hopper && s.unloading ? 0.72 : s.clay && gather ? s.tool.y : 0,
       )
     }
   }
@@ -203,7 +207,7 @@ export function debris(root, s, low) {
     const wx = s.wind?.x || 0,
       wz = s.wind?.z || 0
     const speed = abs(s.speed),
-      soil = s.surface === 'soil',
+      soil = s.surface === 'soil' || !!s.clay,
       gravel = s.surface === 'gravel'
     const activity = min(6, speed + abs(s.turn) * 1.25)
     if (wheels && activity > 0.05) {

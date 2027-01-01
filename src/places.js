@@ -1,3 +1,4 @@
+import { quarry } from './terrain.js'
 import { district } from './industrial.js'
 import { alpine } from './alpine.js'
 import { harbour } from './harbour.js'
@@ -96,6 +97,58 @@ export function buildPlace(root, s) {
     for (let j = 0; j < 6; j++) box(v, chrome, 0, 1.252 + j * 0.21, -3.84, 2.161, 0.087, 0.094)
     sign('YS  704', 0, 0.621, -10.462, 0.78, 0.176)
   }
+  if (s.job) {
+    if (s.flatbed) flatbed()
+    const colors = [0x874332, 0x315b71, 0xb45c30, 0x185d61]
+    s.job.blocks.forEach(({ x, z, tag }, i) => {
+      if (tag === 'Freight container') freight(x, z, 0, colors[(i + s.job.i) % 4])
+      else {
+        for (const a of sides) box(g, 0x765337, x + a * 0.81, 0.09, z, 0.18, 0.18, 1.42)
+        for (let j = 0; j < 4; j++) {
+          box(g, j % 2 ? steel : 0x475e69, x, 0.28 + 0.22 * j, z, 2.42, 0.2, 1.36)
+          for (const side of sides) box(g, gold, x + side * 0.94, 0.28 + 0.22 * j, z, 0.064, 0.22, 1.39)
+        }
+      }
+    })
+    if (area === 'transfer' || area === 'roadbed' || area === 'rigging') {
+      frame(0, -41.5, 45, 8)
+      sign(
+        area === 'transfer'
+          ? 'FREIGHT   /   SOUTH'
+          : area === 'roadbed'
+            ? 'HIGHWAY   /   WORKS'
+            : 'ASSEMBLY   /   02',
+        0,
+        5.84,
+        -41.02,
+        12,
+        1.93,
+      )
+      for (const side of sides) {
+        for (let q = -3; q <= 3; q++) {
+          const x = side * 31.9,
+            z = q * 11.4
+          cyl(g, steel, x, 4.4, z, 0.117, 8.8)
+          box(g, ink, x, 8.73, z, 0.52, 0.52, 1.54, 0.2)
+          box(g, light, x - side * 0.26, 8.69, z, 0.06, 0.35, 1.44, 0.2)
+          box(g, 0x516878, x, 1.15, z, 0.14, 2.3, 11.39)
+          box(g, orange, x, 2.37, z, 0.21, 0.12, 11.39)
+        }
+      }
+      if (area === 'transfer') {
+        for (const a of s.job.gates) {
+          if (!a.action) continue
+          const bay = group(g, 'Checkpoint ' + a.action, a.x, 0.017, a.z)
+          bay.rotation.y = a.yaw
+          if (a.action === 'stop') {
+            box(bay, 0x596169, 0, 0, 0, 5.28, 0.016, 6.3)
+            for (const side of sides) box(bay, gold, 2.48 * side, 0.012, 0, 0.178, 0.008, 6.29)
+            for (let t = -4; t <= 4; t++) box(bay, steel, 0, 0.012, t * 0.69, 4.78, 0.008, 0.04)
+          } else for (const side of sides) box(bay, light, 0, 0.01, side * 2.62, 5.87, 0.012, 0.21)
+        }
+      }
+    }
+  }
   if (area === 'dispatch') {
     for (const a of sides) {
       frame(a * 8, -4, 8, 7.4)
@@ -166,44 +219,25 @@ export function buildPlace(root, s) {
       }
     fencing(-23, -25, 14)
   }
+  if (s.clay) changes.push(quarry(g, s))
   if (area === 'mud') {
-    {
-      const b = s.clay
-      const n = b.n
-      const geometry = new T.PlaneGeometry((n - 1) * b.step, (n - 1) * b.step, n - 1, n - 1)
-      geometry.rotateX(-PI / 2)
-      const ground = new T.Mesh(
-        geometry,
-        new T.MeshStandardMaterial({ color: 0x744329, roughness: 0.53, flatShading: true }),
-      )
-      ground.position.set(b.x, 0.04, b.z)
-      ground.receiveShadow = ground.castShadow = true
-      g.add(ground)
-      const attr = geometry.attributes.position
-      let version = -1
-      changes.push(() => {
-        if (version === b.version) return
-        version = b.version
-        for (let i = 0; i < b.heights.length; i++) attr.setY(i, b.heights[i])
-        attr.needsUpdate = true
-        geometry.computeVertexNormals()
-      })
-      box(g, 0x644733, 0, 0.007, 0, 60, 0.023, 78)
-      for (let j = 0; j < 175; j++) {
-        const x = sin(42.71 * j) * 25,
-          z = cos(11.741 * j) * 33
-        if (Math.abs(x) > 6 || Math.abs(z) > 10)
-          egg(g, j % 6 === 0 ? 0x645e4d : 0x573927, x, 0.02, z, 1.6 + cos(j * 0.6), 0.078, 3 + sin(j))
-      }
-      for (let i = -12; i < 16; i++)
-        for (let a of sides)
-          box(g, 0x39281d, 1.175 * a, 0.025, i * 0.447 + 3.9, 0.612, 0.029, 0.181, 0, 0.113)
-      for (let j = 0; j < 17; j++)
-        egg(g, 0x775036, -13 + sin(j * 0.57) * 4, 0.217, -14 + j * 1.84, 5 + cos(j), 2 + sin(j), 5.2)
-      fencing(-9, -10, 10)
-      sign('EXCAVATION', -5, 1.85, -10, 3, 0.64)
-      box(g, steel, -5, 0.977, -10.08, 0.103, 1.964, 0.093)
-    }
+    for (let i = -4; i < 24; i++)
+      for (let a of sides)
+        box(
+          g,
+          s.clay.sand ? 0x917252 : 0x39281d,
+          1.175 * a,
+          0.013,
+          i * 0.396 + 3.9,
+          0.612,
+          0.008,
+          0.145,
+          0,
+          0.113,
+        )
+    fencing(-9, -10, 10)
+    sign(s.clay.sand ? 'DRAINAGE    /    02' : 'EXCAVATION', -5, 1.85, -10, 3, 0.64)
+    box(g, steel, -5, 0.977, -10.08, 0.103, 1.964, 0.093)
   }
   if (area === 'works') {
     for (const a of sides) {
@@ -225,67 +259,76 @@ export function buildPlace(root, s) {
   if (area === 'airfield') changes.push(alpine(g, k, s))
   if (area === 'port') changes.push(harbour(g, k, s))
   if (matching(area, 'facade', 'terminal')) {
-    const z = s.m.access ? min(s.goal.z - 1.44, -2.5) : -21
+    const z = s.m.access ? (s.job?.wall ?? min(s.goal.z - 1.44, -2.5)) : -21
     frame(0, z - 0.375, 24, s.m.access ? 20 : 9, true)
     sign(area === 'facade' ? 'MAINTENANCE' : 'TERMINAL   3', -6, 2.65, z - 0.028, 6.22, 1.168)
     for (const a of sides) {
       marking(a * 4.61, 6, 0.1, 26)
       for (let i = 0; i < 5; i++) freight(a * 18, 15 - i * 6.478, 0, i % 2 ? 0x317a80 : 0xa7513a)
     }
-    if (s.m.access) {
-      const t = s.goal
-      const target = group(g, 'Inspection light', t.x, t.y + 1.22, z + 0.19)
-      const lamp = new T.Mesh(
-        new T.TorusGeometry(0.515, 0.021, 12, 64),
-        new T.MeshBasicMaterial({ color: gold }),
-      )
-      target.add(lamp)
-      bar(g, steel, [t.x, t.y + 1.22, z - 0.24], [t.x, t.y + 1.22, z + 0.113], 0.12)
-      box(target, dark, 0, 0, -0.2, 0.644, 0.651, 0.21)
-      box(target, chrome, 0, 0, -0.083, 0.612, 0.607, 0.036)
-      box(target, ink, 0, 0, -0.061, 0.576, 0.566, 0.012)
-      for (const a of sides)
-        for (const b of sides) {
-          cyl(target, steel, a * 0.261, b * 0.256, -0.046, 0.021, 0.039, 'z')
-          box(target, chrome, a * 0.261, b * 0.256, -0.024, 0.024, 0.004, 0.007, 0, 0, b * 0.53)
+    if (s.m.access)
+      for (const [index, { goal: t }] of (s.job?.stations || [{ goal: s.goal }]).entries()) {
+        const target = group(g, 'Inspection light', t.x, t.y + 1.22, z + 0.19)
+        const lamp = new T.Mesh(
+          new T.TorusGeometry(0.515, 0.021, 12, 64),
+          new T.MeshBasicMaterial({ color: gold }),
+        )
+        target.add(lamp)
+        bar(g, steel, [t.x, t.y + 1.22, z - 0.24], [t.x, t.y + 1.22, z + 0.113], 0.12)
+        box(target, dark, 0, 0, -0.2, 0.644, 0.651, 0.21)
+        box(target, chrome, 0, 0, -0.083, 0.612, 0.607, 0.036)
+        box(target, ink, 0, 0, -0.061, 0.576, 0.566, 0.012)
+        for (const a of sides)
+          for (const b of sides) {
+            cyl(target, steel, a * 0.261, b * 0.256, -0.046, 0.021, 0.039, 'z')
+            box(target, chrome, a * 0.261, b * 0.256, -0.024, 0.024, 0.004, 0.007, 0, 0, b * 0.53)
+          }
+        if (s.m.scissor) {
+          for (let j = -3; j <= 3; j++) {
+            const y = j * 0.061
+            box(target, steel, 0, y, -0.027, 0.424, 0.027, 0.072, 0.47)
+            box(target, light, 0, y - 0.014, 0.008, 0.429, 0.011, 0.013)
+          }
+          box(target, gold, 0, 0.241, -0.037, 0.36, 0.028, 0.011)
+        } else if (s.m.boom) {
+          cyl(target, black, 0, 0, -0.047, 0.243, 0.024, 'z')
+          const rotor = group(target, 'Extract fan', 0, 0, -0.014)
+          for (let i = 0; i < 7; i++) {
+            const blade = group(rotor, 'Impeller')
+            blade.rotation.z = (2 * PI * i) / 7
+            egg(blade, chrome, 0.116, 0.021, 0, 0.221, 0.092, 0.026)
+          }
+          cyl(target, gold, 0, 0, 0.001, 0.061, 0.049, 'z')
+          for (let j = -3; j <= 3; j++) box(target, steel, 0, j * 0.066, 0.039, 0.49, 0.012, 0.014)
+          changes.push(() => (rotor.rotation.z = -s.time * 4.37))
+        } else {
+          box(target, steel, 0, 0, -0.029, 0.472, 0.452, 0.053)
+          for (let j = -2; j <= 2; j++)
+            cyl(
+              target,
+              [0x43b384, gold, light, orange, black][j + 2],
+              0.072 * j,
+              0.143,
+              0.013,
+              0.024,
+              0.047,
+              'z',
+            )
+          cyl(target, ink, 0, -0.042, 0.013, 0.131, 0.053, 'z')
+          cyl(target, gold, 0, -0.042, 0.044, 0.109, 0.029, 'z')
+          box(target, 0xad3217, 0, -0.046, 0.084, 0.063, 0.167, 0.066, 0, 0, 0.56)
         }
-      if (s.m.scissor) {
-        for (let j = -3; j <= 3; j++) {
-          const y = j * 0.061
-          box(target, steel, 0, y, -0.027, 0.424, 0.027, 0.072, 0.47)
-          box(target, light, 0, y - 0.014, 0.008, 0.429, 0.011, 0.013)
-        }
-        box(target, gold, 0, 0.241, -0.037, 0.36, 0.028, 0.011)
-      } else if (s.m.boom) {
-        cyl(target, black, 0, 0, -0.047, 0.243, 0.024, 'z')
-        const rotor = group(target, 'Extract fan', 0, 0, -0.014)
-        for (let i = 0; i < 7; i++) {
-          const blade = group(rotor, 'Impeller')
-          blade.rotation.z = (2 * PI * i) / 7
-          egg(blade, chrome, 0.116, 0.021, 0, 0.221, 0.092, 0.026)
-        }
-        cyl(target, gold, 0, 0, 0.001, 0.061, 0.049, 'z')
-        for (let j = -3; j <= 3; j++) box(target, steel, 0, j * 0.066, 0.039, 0.49, 0.012, 0.014)
-        changes.push(() => (rotor.rotation.z = -s.time * 4.37))
-      } else {
-        box(target, steel, 0, 0, -0.029, 0.472, 0.452, 0.053)
-        for (let j = -2; j <= 2; j++)
-          cyl(
-            target,
-            [0x43b384, gold, light, orange, black][j + 2],
-            0.072 * j,
-            0.143,
-            0.013,
-            0.024,
-            0.047,
-            'z',
+        changes.push(() => {
+          const current = s.job?.round || 0
+          lamp.material.color.setHex(
+            index < current || (index === current && s.inspected)
+              ? 0x59e4ae
+              : index === current
+                ? gold
+                : 0x60727e,
           )
-        cyl(target, ink, 0, -0.042, 0.013, 0.131, 0.053, 'z')
-        cyl(target, gold, 0, -0.042, 0.044, 0.109, 0.029, 'z')
-        box(target, 0xad3217, 0, -0.046, 0.084, 0.063, 0.167, 0.066, 0, 0, 0.56)
+        })
       }
-      changes.push(() => lamp.material.color.setHex(s.inspected ? 0x59e4ae : gold))
-    }
   }
   k.finish()
   return () => {

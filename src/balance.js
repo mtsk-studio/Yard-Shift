@@ -51,7 +51,7 @@ export const balanceProfiles = {
 const { sin, cos, abs, min, max, sqrt, hypot, atan2, exp, PI } = Math
 const clamp = (v, l, h) => max(l, min(h, v))
 export const fixed = (m) =>
-  ['spire', 'vertex', 'kestrel', 'portal', 'bridge', 'tandem', 'skyhook'].includes(m.id)
+  ['highline', 'spire', 'vertex', 'kestrel', 'portal', 'bridge', 'tandem', 'skyhook'].includes(m.id)
 export const earth = (m) => ['dozer', 'roller'].includes(m.kind)
 // Tonnes at a reference distance are limited independently of hoist line pull.
 // Working curves here are synthetic and have no status as manufacturer ratings.
@@ -69,6 +69,7 @@ const envelopes = {
   portal: [0, 0],
 }
 export function craneRating(m, r, extension) {
+  if (m.project) return installRating(m, r)
   if (m.kind === 'gantry') return m.capacity
   const [moment, penalty] = envelopes[m.id]
   const section = (extension - m.minExt) / max(1, m.maxExt - m.minExt)
@@ -85,16 +86,24 @@ export function setupBalance(s, settings) {
   s.referenceRadius = m.pivot ? hypot(s.head.x, s.head.z) : 0
   s.insertionError = 0
   s.reference = Math.round(s.rating)
-  const fraction = m.pivot
-    ? [0.46, 0.61, 0.79, 0.63, 0.58][s.level]
-    : m.kind === 'mixer'
-      ? [0.6, 0.74, 0.81, 1, 0.79][s.level]
-      : earth(m)
-        ? m.kind === 'roller'
-          ? 0.91
-          : 0.71
-        : s.mass / m.capacity
+  const fraction = s.job
+    ? s.job.fraction
+    : m.pivot
+      ? [0.46, 0.61, 0.79, 0.63, 0.58][s.level]
+      : m.kind === 'mixer'
+        ? [0.6, 0.74, 0.81, 1, 0.79][s.level]
+        : earth(m)
+          ? m.kind === 'roller'
+            ? 0.91
+            : 0.71
+          : s.mass / m.capacity
   s.mass = Math.round(s.reference * (settings ? clamp(+settings.percent || 100, 5, 225) / 100 : fraction))
+  // A bucket's volume is fixed by the shell. Lab settings vary effective
+  // payload density for overload studies without enlarging the scoop.
+  if (s.clay) {
+    if (settings) s.clay.density = s.mass / s.clay.capacity
+    else s.mass = Math.round(s.clay.capacity * s.clay.density)
+  }
   s.payload = 0
   s.usage = s.peakUsage = s.contacts = s.impactEnergy = s.impactPeak = s.peakForce = s.hitCooldown = 0
   s.edgeRisk = s.maxRisk = s.normalRear = s.normalFront = s.normalLeft = s.normalRight = 0
@@ -127,21 +136,38 @@ export function setupBalance(s, settings) {
 }
 function loseLoad(s, reason) {
   const p = s.source
-  const outward = s.tipDir[0] * s.tipVelocity * s.cog.y
-  const forward = s.slideFrontV + (s.tipDir[1] < -0.6 ? 0.48 : 0)
+  const [tx, tz] = s.tipDir,
+    angle = s.tipAngle
+  const dx = p.x - s.x,
+    dz = p.z - s.z
+  const wx = cos(s.yaw) * tx + sin(s.yaw) * tz,
+    wz = cos(s.yaw) * tz - sin(s.yaw) * tx
+  const lever = dx * wx + dz * wz - s.pivotDistance
+  const displacement = lever * (cos(angle) - 1) + p.y * sin(angle)
+  const tangential = s.tipVelocity * ((p.y + 0.522) * cos(angle) - lever * sin(angle))
+  const outward = tx * tangential + (s.rollout?.side || 0)
+  const forward = s.slideFrontV - tz * tangential
+  if (angle > 0) {
+    p.x += wx * displacement
+    p.z += wz * displacement
+    p.y = max(0, p.y * cos(angle) - lever * sin(angle))
+    s.boxRoll = -tx * angle
+    s.boxPitch = tz * angle + s.tilt
+  }
   s.loose = {
     x: p.x,
     y: p.y,
     z: p.z,
     yaw: p.yaw || 0,
-    roll: -Math.sign(s.palletSide + s.loadBias + outward) * min(3.25, abs(s.slideSideV + outward) * 1.71),
-    pitch: -min(3.25, max(0, forward) * 1.67),
+    roll: clamp(-tx * s.tipVelocity - 1.71 * s.slideSideV, -3.25, 3.25),
+    pitch: clamp(tz * s.tipVelocity - 1.67 * max(0, s.slideFrontV), -3.25, 3.25),
     vx: -sin(s.yaw) * (s.speed + forward) + cos(s.yaw) * (s.slideSideV + outward),
-    vy: max(0, s.liftV),
+    vy: s.liftV - s.tipVelocity * (lever * cos(angle) + (p.y + 0.522) * sin(angle)),
     vz: -cos(s.yaw) * (s.speed + forward) - sin(s.yaw) * (s.slideSideV + outward),
   }
   s.loaded = false
   s.fill = 0
+  if (!s.event && s.m.heel) s.rollout = { v: s.speed, side: s.lateralSpeed || 0, yaw: s.turn }
   if (!s.event)
     incident(
       s,
@@ -162,6 +188,7 @@ export function incident(s, title, reason) {
     at: s.clock,
   }
   s.incidentTime = 0
+  s.stillTime = 0
   s.done = false
   s.warn(title, true)
   s.speed = s.turn = s.throttle = s.liftV = s.lineV = s.slewV = s.vibration = 0
@@ -180,12 +207,14 @@ function looseStep(s, dt) {
     a.x += s.source.x - dx
     a.z += s.source.z - dz
   }
-  if (a.y < 0) {
+  const contactHeight = 0.6 * abs(sin(s.boxRoll) * cos(s.boxPitch)) + 0.585 * abs(sin(s.boxPitch))
+  if (a.y <= contactHeight) {
+    if (a.vy < -0.65) impact(s, 'pallet', -a.vy, s.mass)
     if (-a.vy > 1.15) {
       a.pitch *= 0.22
       a.roll *= 0.22
     }
-    a.y = 0
+    a.y = contactHeight
     a.vy = max(0, -a.vy * 0.128)
     a.vx *= exp(-dt * 6)
     a.vz *= exp(-dt * 6)
@@ -220,6 +249,7 @@ function looseStep(s, dt) {
   }
   Object.assign(s.source, { x: a.x, y: max(base, a.y), z: a.z, yaw: a.yaw })
 }
+import { installRating } from './installation.js'
 import { behaviour } from './response.js'
 import { rotatePallet } from './pallet.js'
 import { testShape } from './contact.js'
@@ -246,6 +276,7 @@ function grip(s, dt, lat) {
   )
     loseLoad(s, 'Pallet lost')
 }
+import { impact } from './impacts.js'
 import { rocking, slideOut } from './overturn.js'
 const tipStep = (s, dt) => rocking(s, dt, incident, loseLoad)
 export function aftermath(s, dt) {
@@ -254,6 +285,7 @@ export function aftermath(s, dt) {
   s.clock += dt
   s.impact = max(0, s.impact - dt * 2.7)
   if (s.tipAngle > 0) tipStep(s, dt)
+  if (s.hitCooldown > 0) s.hitCooldown = max(0, s.hitCooldown - dt)
   if (s.restHead && s.tipAngle > 0) {
     const [x, z] = s.tipDir,
       p = s.restHead,
@@ -276,7 +308,7 @@ export function aftermath(s, dt) {
       s.hook.z = s.head.z + (dz * s.rope) / d
     }
   }
-  const pour = ['loader', 'tipper', 'excavator'].includes(s.m.kind)
+  const pour = ['loader', 'tipper'].includes(s.m.kind)
   if (pour && s.loaded && s.tipAngle > 0.52) {
     if (!s.spillSite) {
       const [dx, dz] = s.tipDir,
@@ -304,7 +336,26 @@ export function aftermath(s, dt) {
     }
   }
   looseStep(s, dt)
-  if (s.incidentTime > 3.35 || (!s.rackFailure && s.incidentTime > 2.72 && s.tipAngle === 0)) s.done = true
+  // Start the viewing pause only after the last moving body has settled.
+  const slide = s.rollout,
+    loose = s.loose,
+    drop = s.drop,
+    rack = s.rackFailure
+  const moving =
+    (s.tipAngle > 0 &&
+      (abs(s.tipVelocity) > 0.035 ||
+        (s.rollCommitted && !s.fallStrike && s.tipAngle < s.restAngle - 0.012))) ||
+    (slide && hypot(slide.v, slide.side, slide.yaw) > 0.07) ||
+    (loose && hypot(loose.vx, loose.vy, loose.vz) > 0.14) ||
+    (drop && hypot(drop.x, drop.y, drop.z) > 0.14) ||
+    (rack && (rack.age < 1.95 || abs(rack.omega) > 0.065)) ||
+    (s.clay?.flights.length || 0) > 0
+  s.stillTime = moving ? 0 : s.stillTime + dt
+  const pause = s.rollout || rack ? 2.1 : 1.65
+  if (s.incidentTime >= 3.5 && s.stillTime >= pause && s.incidentTime - (s.lastImpact || 0) >= pause)
+    s.done = true
+  // Bound extremely slow numerical rocking and out-of-bounds debris.
+  if (s.incidentTime >= 14) s.done = true
 }
 export function assess(s, dt) {
   const m = s.m,

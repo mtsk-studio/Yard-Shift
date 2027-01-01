@@ -148,7 +148,7 @@ export function report(s, show, start, lab, choose) {
   show(
     e ? e.title : 'Test complete',
     `<p>${e ? e.reason : 'The test reached the final step.'}</p>${figures(s)}${trace(s)}
- <div class="labPage">${bar('Lowest margin', pc(1 - s.maxRisk))}${bar('Peak demand', pc(s.peakUsage))}${bar('Test load', fmt(s.mass) + ' kg')}${bar('Peak travel', (s.peakSpeed * 3.6).toFixed(1) + ' km/h')}${s.strike ? bar('Last contact', s.strike.name) + (s.strike.component ? bar('Component', s.strike.component) : '') + bar('Impact energy', s.strike.energy.toFixed(2) + ' kJ') : ''}</div>
+ <div class="labPage">${bar('Lowest margin', pc(1 - s.maxRisk))}${bar('Peak demand', pc(s.peakUsage))}${bar('Test load', fmt(s.mass) + ' kg')}${s.chassisEnergy ? bar('Chassis impact estimate', s.chassisEnergy.toFixed(2) + ' kJ') : ''}${bar('Peak travel', (s.peakSpeed * 3.6).toFixed(1) + ' km/h')}${s.strike ? bar('Last contact', s.strike.name) + (s.strike.component ? bar('Component', s.strike.component) : '') + bar('Impact energy', s.strike.energy.toFixed(2) + ' kJ') : ''}</div>
  <div class="actions">${s.motion?.length ? '<button id="review">Review motion</button>' : ''}<button id="revise">Load lab</button><button id="retry" class="primary">Repeat test</button></div>
  <div class="actions"><button id="normal">Guided drill</button><button id="otherDrill">All drills</button></div>`,
     false,
@@ -163,8 +163,9 @@ export function status(s) {
   const risk = s.stability < 0.16 || s.usage > 1
   $('#lab').classList.toggle('limit', risk)
   $('#lab').classList.toggle('testing', !!s.lab)
-  $('#lab b').textContent = s.lab ? 'Test' : 'Load lab'
-  $('#reserve').textContent = pc(s.stability)
+  const label = s.project?.practice ? 'Practice' : s.lab ? 'Test' : 'Load lab'
+  if ($('#lab b').textContent !== label) $('#lab b').textContent = label
+  if ($('#reserve').textContent !== pc(s.stability)) $('#reserve').textContent = pc(s.stability)
   $('#lab').title =
     'Load lab (5) · ' + pc(s.usage) + ' demand · ' + pc(s.stability) + ' remaining support margin'
   if (s.event) return s.event.title + ' · Controls stopped'

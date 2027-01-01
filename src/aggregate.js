@@ -50,26 +50,119 @@ export function crushedRock(parent, count, scatter, seed = 5683) {
   return stones
 }
 
-export function heap(group) {
-  const ring = new T.CylinderGeometry(0.245, 1.402, 0.756, 38, 10)
-  const p = ring.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      z = p.getZ(i),
-      y = p.getY(i)
-    const rough = 0.037 * Math.sin(x * 13 + z * 11) + 0.03 * Math.cos(x * 7 - z * 17)
-    p.setY(i, y + rough * Math.max(0, Math.min(1, 4 * (y + 0.378))))
+import { hash, noise, relief } from './soil.js'
+const { sin, cos } = Math
+const clamp = (v) => Math.max(0, Math.min(1, v))
+// One tile of periodic sediment. Its red channel is also a grain-scale height map.
+// Large shapes and cuts are displaced in metres on the shared CPU grid instead.
+const tiles = new Map()
+export function grains(sand, wet) {
+  const kind = sand ? 'sand' : wet ? 'clay' : 'earth'
+  if (!tiles.has(kind)) {
+    const n = 256,
+      data = new Uint8Array(n * n * 4)
+    for (let z = 0; z < n; z++)
+      for (let x = 0; x < n; x++) {
+        const u = x / n,
+          v = z / n
+        const warp = noise(5 * u, 5 * v, 5)
+        const drift =
+          0.32 * noise(u * 8, v * 8, 8) +
+          0.28 * noise(17 * u, 17 * v, 17) +
+          0.22 * noise(38 * u, 38 * v, 38) +
+          0.18 * noise(97 * u, 97 * v, 97)
+        const lamina = sin(2 * Math.PI * (11 * u + 4 * v) + warp * 14 + drift * 11)
+        const grit = hash(x + 112, z - 7)
+        // Break long ripples into windward and lee faces. Clay has a finer
+        // polished surface with darker seams between clods.
+        const wave = 2 * Math.PI * (3 * u + 13 * v) + warp * 12 + drift * 4
+        const ridge = Math.pow(0.5 + 0.5 * cos(wave), 3) * (1.1 - warp)
+        const seam = Math.max(0, 1 - 23 * Math.abs(noise(u * 18, v * 18, 18) - 0.5))
+        const val = clamp(
+          0.695 +
+            (drift - 0.5) * 0.68 +
+            (sand ? 0.1 * ridge + 0.018 * lamina : wet ? -0.083 * seam + 0.023 * lamina : 0.035 * lamina) +
+            (wet ? 0.23 : sand ? 0.44 : 0.37) * (grit - 0.5) +
+            (grit > 0.967 ? 0.14 : grit < 0.032 ? -0.22 : 0),
+        )
+        const k = (z * n + x) * 4
+        data[k] = 255 * val
+        const mineral = (drift - 0.5) * 0.21 + (grit - 0.5) * 0.07
+        data[k + 1] = 255 * clamp(val * (1 - 0.4 * mineral))
+        data[k + 2] = 255 * clamp(val * (1 - mineral))
+        data[k + 3] = 255
+      }
+    tiles.set(kind, data)
   }
-  ring.computeVertexNormals()
-  const rock = new T.Mesh(ring, new T.MeshStandardMaterial({ color: 0x705339, roughness: 1 }))
-  rock.position.y = 0.364
+  const tex = new T.DataTexture(tiles.get(kind), 256, 256)
+  tex.wrapS = tex.wrapT = T.RepeatWrapping
+  tex.generateMipmaps = true
+  tex.magFilter = T.LinearFilter
+  tex.minFilter = T.LinearMipmapLinearFilter
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+export function earthMaterial(sand = false, wet = false) {
+  const map = grains(sand, wet)
+  const material = new T.MeshStandardMaterial({
+    vertexColors: true,
+    map,
+    bumpMap: map,
+    bumpScale: sand ? 0.009 : wet ? 0.011 : 0.01,
+    roughness: wet ? 0.62 : 0.93,
+    metalness: 0,
+  })
+  material.name = sand
+    ? 'Sand · silicate grains'
+    : wet
+      ? 'Clay · wet aggregate'
+      : 'Earth · screened aggregate'
+  return material
+}
+export function heap(group, sand = false) {
+  const width = 3.86
+  const body = new T.PlaneGeometry(width, width, 50, 50).rotateX(-Math.PI / 2)
+  const pos = body.attributes.position,
+    uv = body.attributes.uv
+  const colors = new T.BufferAttribute(new Float32Array(pos.count * 3), 3)
+  const tone = new T.Color(sand ? 0xe7b874 : 0x977052)
+  const height = (x, z) => {
+    const r = relief(x * 2.8 + 16, z * 2.8 + 38)
+    const cone = 0.875 - 0.586 * Math.hypot((x + 0.094) * 0.91, z + 0.08 * sin(x * 4))
+    const flank = 0.46 - 0.47 * Math.hypot(x - 0.77, z + 0.19)
+    const toe = Math.max(cone, flank) + 0.19 * (r - 0.53) + 0.032 * sin(x * 7.6 + z * 5)
+    return Math.max(-0.055, toe) * clamp((1.93 - Math.max(Math.abs(x), Math.abs(z))) * 3) - 0.018
+  }
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      z = pos.getZ(i),
+      h = height(x, z)
+    const v = 0.74 + 0.46 * noise(x * 4, z * 4) + 0.055 * sin(z * 18 + 4 * x)
+    pos.setY(i, h)
+    uv.setXY(i, x * 0.82, z * 0.82)
+    colors.setXYZ(i, tone.r * v, tone.g * v, tone.b * v)
+  }
+  // Trim the buried grid, so even on the raised skip floor there is no square skirt.
+  const triangles = []
+  for (let i = 0; i < body.index.count; i += 3) {
+    const a = body.index.getX(i),
+      b = body.index.getX(i + 1),
+      c = body.index.getX(i + 2)
+    if (Math.max(pos.getY(a), pos.getY(b), pos.getY(c)) > 0) triangles.push(a, b, c)
+  }
+  body.setIndex(triangles)
+  body.setAttribute('color', colors)
+  body.computeVertexNormals()
+  const rock = new T.Mesh(body, earthMaterial(sand))
   rock.castShadow = rock.receiveShadow = true
+  rock.name = 'Stockpile · displaced loose fill'
   group.add(rock)
-  crushedRock(group, 645, (random, i) => {
-    const a = random() * Math.PI * 2
-    const r = 1.54 * Math.sqrt(random())
-    const h = Math.max(0.01, 0.747 - 0.64 * Math.max(0, r - 0.22))
-    const scale = 0.028 + 0.115 * random() ** 2
-    return [Math.sin(a) * r, h + scale * 0.068, Math.cos(a) * r, scale * (r > 1.4 ? 0.47 : 1)]
+  crushedRock(group, sand ? 315 : 655, (random) => {
+    const x = 3.54 * (random() - 0.5),
+      z = 3.54 * (random() - 0.5),
+      h = height(x, z)
+    const scale = (sand ? 0.014 : 0.026) + (sand ? 0.033 : 0.071) * random() ** 2
+    return [x, Math.max(h, 0.008), z, scale * (h < 0 ? 0.49 : 1)]
   })
 }

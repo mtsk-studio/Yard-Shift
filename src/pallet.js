@@ -107,7 +107,7 @@ export function rotatePallet(s, b, p, dt, ground) {
   }
   // After landing, gravity brings a loose crate onto the nearest
   // supporting face unless angular momentum carries it past balance.
-  if (b === s.loose && b.y <= 0) {
+  if (b === s.loose && b.y <= 0.6 * abs(sin(oldRoll) * cos(oldPitch)) + radius * abs(sin(oldPitch)) + 0.003) {
     for (const [key, angle, r] of [
       ['pitch', oldPitch, radius],
       ['roll', oldRoll, 0.6],

@@ -139,7 +139,7 @@ export function accessHint(s, touch) {
     return 'Slew to ' + Math.round(s.targetSlew * 57.296) + '° · ' + k('X / Z', 'Slew') + '.'
   if (abs(s.extension - s.targetReach) > 0.035)
     return 'Reach ' + Math.round(s.targetReach * 100) + '% · ' + k('R / F', 'Out / In') + '.'
-  return 'Hold inside the target for 1 second.'
+  return 'Hold inside target · ' + Math.max(0, (s.job?.task?.dwell ?? 1) - s.dwell).toFixed(1) + ' s'
 }
 export function operateAccess(s, dt, axis, k) {
   const m = s.m,
@@ -245,7 +245,7 @@ export function operateAccess(s, dt, axis, k) {
       if (!s.helper && speed > 1.4) incident(s, 'Basket impact', 'The moving platform struck an obstacle.')
     }
   }
-  const atBase = hypot(s.x, s.z - 1.8) < 0.6
+  const atBase = hypot(s.x - s.source.x, s.z - s.source.z) < 0.6
   if (!s.helper && s.mass > m.capacity * 1.45 && s.lift > 0.17) {
     s.breakage += dt * (s.mass / m.capacity - 1.45)
     if (s.breakage > 0.57)
@@ -254,10 +254,19 @@ export function operateAccess(s, dt, axis, k) {
   if (!s.inspected) {
     s.phase = !atBase ? 0 : (m.legs && s.leg < 0.99) || s.lift < 0.09 ? 1 : 2
     const d = hypot(s.goal.x - s.tool.x, s.goal.z - s.tool.z, s.tool.y - s.goal.y)
-    s.dwell = d < 0.73 && stop && (!m.legs || s.leg > 0.99) ? s.dwell + dt : 0
-    if (s.dwell >= 1) {
+    s.dwell =
+      (!s.job || atBase) &&
+      d < (s.job?.task?.tolerance ?? (s.job ? 0.52 : 0.73)) &&
+      stop &&
+      (!m.legs || s.leg > 0.99)
+        ? s.dwell + dt
+        : 0
+    if (s.dwell >= (s.job?.task?.dwell ?? 1)) {
       s.inspected = 1
       s.phase = 3
+      // A second fitting at the same base can be reached on the same set of supports.
+      const next = s.job?.stations?.[s.job.round + 1]
+      if (next && next.base.x === s.source.x && next.base.z === s.source.z) s.finish()
     }
   } else if (stowed && stop && s.leg < 0.012) s.finish()
 }

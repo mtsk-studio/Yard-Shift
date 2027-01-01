@@ -1,83 +1,111 @@
 import { Matrix4 } from 'three'
-// Project the rig's actual vertices on the fall plane when wheel lift starts.
-// Retain only the bottom and outside support per 1 cm interval, then reuse
-// that profile for the fall and replay. An instanced tread counts individually.
-const profiles = new WeakMap()
-const { sin, cos, max, min, round } = Math
+
+// Only the lowest vertex can lift the chassis. Reject whole parts with the
+// support point of their local box, then project candidates onto world Y.
+// Geometry bounds are prepared at load time and reused across moving poses.
+const instance = new Matrix4(),
+  world = new Matrix4()
+const previous = new WeakMap()
+export function prepareGround(unit) {
+  unit.traverse((o) => {
+    if (o.isMesh && !o.geometry.boundingBox) o.geometry.computeBoundingBox()
+  })
+}
 export function seatRig(unit, s) {
   if (!(s.tipAngle > 0) || s.m.rig === 'float') return 0
-  const [x, z] = s.tipDir
-  const pose = [
-    x,
-    z,
-    s.height,
-    s.reach,
-    s.tilt,
-    s.lift,
-    s.slew,
-    s.extension,
-    s.elbow,
-    s.curl,
-    s.stick,
-    s.joint,
-    s.leg,
-    s.jack,
-    s.sideShift,
-    s.forkSpacing,
-    s.pivotDistance,
-    s.steer,
-    s.chuteYaw,
-    s.boom,
-  ]
-    .map((a) => round((a || 0) * 160))
-    .join('/')
-  let data = profiles.get(unit)
-  if (!data || data.pose !== pose) {
-    const hull = new Map(),
-      inv = new Matrix4(),
-      part = new Matrix4(),
-      m = new Matrix4(),
-      extra = new Matrix4()
-    unit.updateMatrixWorld(true)
-    inv.copy(unit.matrixWorld).invert()
-    unit.traverseVisible((o) => {
-      if (!o.isMesh) return
-      const v = o.geometry.attributes.position
-      part.multiplyMatrices(inv, o.matrixWorld)
-      for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
-        if (o.isInstancedMesh) {
-          o.getMatrixAt(i, extra)
-          m.multiplyMatrices(part, extra)
-        } else m.copy(part)
-        const e = m.elements
-        const u = x * e[0] + z * e[2],
-          v1 = x * e[4] + z * e[6],
-          w = x * e[8] + z * e[10],
-          origin = x * e[12] + z * e[14]
-        for (let j = 0; j < v.count; j++) {
-          const px = v.getX(j),
-            py = v.getY(j),
-            pz = v.getZ(j)
-          const d = u * px + v1 * py + w * pz + origin
-          const h = e[1] * px + e[5] * py + e[9] * pz + e[13]
-          const k = round(d * 100)
-          let p = hull.get(k)
-          if (!p) hull.set(k, { d, h, top: h })
-          else {
-            p.h = min(h, p.h)
-            p.top = max(h, p.top)
-            p.d = max(d, p.d)
+  const cache = previous.get(unit)
+  if (
+    s.event &&
+    s.m.heel &&
+    cache?.session === s &&
+    cache.locked &&
+    cache.angle === s.tipAngle &&
+    cache.height === s.height &&
+    cache.travel === s.travel
+  ) {
+    unit.position.y -= cache.floor
+    return -cache.floor
+  }
+  // Start with the last supporting vertex. The next pose usually rests on
+  // the same tyre or canopy, so almost every box can be rejected immediately.
+  let floor = Infinity,
+    part = null,
+    index = 0,
+    copy = 0
+  unit.updateMatrixWorld(true)
+  if (cache?.part && cache.session === s && cache.part.visible) {
+    const o = cache.part
+    const v = o.geometry.attributes.position,
+      k = cache.index
+    if (k < v.count && (!o.isInstancedMesh || cache.copy < o.count)) {
+      if (o.isInstancedMesh) {
+        o.getMatrixAt(cache.copy, instance)
+        world.multiplyMatrices(o.matrixWorld, instance)
+      } else world.copy(o.matrixWorld)
+      const e = world.elements
+      floor = e[1] * v.getX(k) + e[5] * v.getY(k) + e[9] * v.getZ(k) + e[13]
+      part = o
+      index = k
+      copy = cache.copy
+    }
+  }
+  unit.traverseVisible((o) => {
+    if (!o.isMesh) return
+    const g = o.geometry,
+      p = g.attributes.position
+    if (!p) return
+    if (!g.boundingBox) g.computeBoundingBox()
+    const { min, max } = g.boundingBox
+    const count = o.isInstancedMesh ? o.count : 1
+    for (let i = 0; i < count; i++) {
+      let e = o.matrixWorld.elements
+      if (o.isInstancedMesh) {
+        o.getMatrixAt(i, instance)
+        e = world.multiplyMatrices(o.matrixWorld, instance).elements
+      }
+      const a = e[1],
+        b = e[5],
+        c = e[9],
+        d = e[13]
+      const bound =
+        d + a * (a < 0 ? max.x : min.x) + b * (b < 0 ? max.y : min.y) + c * (c < 0 ? max.z : min.z)
+      if (bound >= floor - 0.00001) continue
+      const prior = floor
+      if (p.itemSize === 3 && !p.isInterleavedBufferAttribute && !p.normalized) {
+        const v = p.array
+        for (let j = 0; j < v.length; j += 3) {
+          const h = a * v[j] + b * v[j + 1] + c * v[j + 2] + d
+          if (h < floor) {
+            floor = h
+            index = j / 3
           }
         }
+      } else
+        for (let j = 0; j < p.count; j++) {
+          const h = a * p.getX(j) + b * p.getY(j) + c * p.getZ(j) + d
+          if (h < floor) {
+            floor = h
+            index = j
+          }
+        }
+      if (floor < prior) {
+        part = o
+        copy = i
       }
-    })
-    data = { pose, points: [...hull.values()] }
-    profiles.set(unit, data)
-  }
-  const c = cos(s.tipAngle),
-    a = sin(s.tipAngle)
-  let rise = 0
-  for (const { d, h, top } of data.points) rise = max(rise, (d - s.pivotDistance) * a - (c < 0 ? top : h) * c)
-  unit.position.y += rise
-  return rise
+    }
+  })
+  if (!Number.isFinite(floor)) return 0
+  previous.set(unit, {
+    part,
+    index,
+    copy,
+    session: s,
+    angle: s.tipAngle,
+    height: s.height,
+    travel: s.travel,
+    locked: !!s.event,
+    floor,
+  })
+  unit.position.y -= floor
+  return -floor
 }

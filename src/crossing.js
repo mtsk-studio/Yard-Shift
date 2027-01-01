@@ -3,12 +3,16 @@ import { assembly, black, steel, bright, white, half, sides } from './heavy-part
 
 // Third-drill hazard. The practice interlock is a game assist, not a machine feature.
 export function pedestrian(s, dt, k) {
-  if (s.level !== 2 || s.clear) return
+  if (s.extended || s.level !== 2 || s.clear) return
   const m = s.m,
     crane = !!m.pivot,
     exc = m.kind === 'excavator',
     work = crane || exc
-  const ready = crane || m.kind === 'tipper' || m.kind === 'dozer' || m.kind === 'roller' || s.loaded
+  // An excavator can carry a trace of soil before the stroke is finished.
+  // Start its landing-zone exercise when the scoop closes or lifts.
+  const ready = exc
+    ? s.loaded && s.phase >= 1
+    : crane || m.kind === 'tipper' || m.kind === 'dozer' || m.kind === 'roller' || s.loaded
   if (!ready) return
   if (!s.worker) {
     const z = work

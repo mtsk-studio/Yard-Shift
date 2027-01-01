@@ -13,6 +13,8 @@ export function display(parent, x, y, z, yaw, pitch, label, metric) {
   const ctx = canvas.getContext('2d')
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
+  texture.generateMipmaps = false
+  texture.minFilter = T.LinearFilter
   const pod = new T.Group()
   pod.position.set(x, y, z)
   pod.rotation.set(pitch, yaw, 0, 'YXZ')
@@ -28,8 +30,16 @@ export function display(parent, x, y, z, yaw, pitch, label, metric) {
   )
   panel.position.z = 0.001
   pod.add(backing, panel)
-  let previous
+  let previous,
+    paintTime = -1
   return (state) => {
+    if (
+      state.time > paintTime &&
+      state.time - paintTime < 1 / 20 &&
+      !state.done &&
+      (state.speed || state.liftV)
+    )
+      return
     const speed = abs(state.speed) * 3.6
     const value = metric === 'speed' ? speed.toFixed(1) : state.height.toFixed(2)
     const secondary =
@@ -42,6 +52,7 @@ export function display(parent, x, y, z, yaw, pitch, label, metric) {
         : Math.round((state.tilt * 180) / PI) + '°'
     if (previous === value + secondary) return
     previous = value + secondary
+    paintTime = state.time
     ctx.fillStyle = '#09151d'
     ctx.fillRect(0, 0, 320, 168)
     ctx.fillStyle = '#ffba28'

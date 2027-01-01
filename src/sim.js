@@ -1,10 +1,13 @@
+import { installationList, initInstallation, tickInstallation } from './installation.js'
+import { attachment } from './heavy-kinematics.js'
+import { excavate, soilStep, bedHeight } from './soil.js'
+import { jobStart, shiftList, initJob, updateJob, advanceJob, cleared } from './jobs.js'
 import {
   activities,
   siteFor,
   locations,
   prepareSite,
   siteObstacles,
-  digClay,
   specialMotion,
   supportMonitor,
 } from './worksites.js'
@@ -67,7 +70,8 @@ export const title = (m) =>
     dozer: 'Blade grading',
   })[family(m) === 'plant' ? m.kind : family(m)]
 export function drills(m) {
-  return activities(m, baseDrills(m))
+  if (m.project) return installationList(m)
+  return [...activities(m, baseDrills(m)), ...shiftList(m)]
 }
 function baseDrills(m) {
   if (m.kind === 'mixer')
@@ -145,6 +149,8 @@ export class Session {
     this.world = world
     this.level = level
     this.place = siteFor(m, level)
+    this.extended = level >= jobStart(m)
+    if (this.extended) level = 0
     if (level >= (m.heel ? 5 : 4) || (m.variant === 'jack' && level === 3)) level = 0
     this.mode = family(m)
     prepareConditions(this)
@@ -169,6 +175,10 @@ export class Session {
     this.source = { x: 0, y: 0, z: this.special && m.heel ? 3.6 : 0, yaw: 0 }
     this.goal = { x: offset, z: -10, y: 0 }
     this.radius = level === 2 ? 0.58 : 0.9
+    if (m.project) {
+      initInstallation(this, settings)
+      return
+    }
     this.shelf = m.heel && level === 3 ? 1.05 : 0
     if (this.shelf) {
       this.goal.y = this.shelf
@@ -232,8 +242,10 @@ export class Session {
         this.steps = ['Collect the aggregate', 'Raise the bucket', 'Move to the marked pad', 'Tip the bucket']
         if (m.kind === 'excavator') {
           this.z = 4.6
+          this.curl = 0.45 / 2.16
           this.updateTool()
-          this.lift = 0.24
+          this.curl = 0.4
+          this.lift = 0.48
           this.source = { ...this.tool, y: 0 }
           const dest = toolTip(m, { ...this, lift: 0.7, curl: 0.8, slew: [-1.35, 1.6, -2.2, -1.61][level] })
           this.goal = local(this, dest[0], -dest[2])
@@ -248,6 +260,7 @@ export class Session {
     }
     if (!m.heel && !m.pivot) this.updateTool()
     prepareSite(this)
+    if (this.extended) initJob(this, this.level - jobStart(m))
     setupBalance(this, settings)
     prepareContact(this)
     prepareIncidents(this)
@@ -256,12 +269,16 @@ export class Session {
     pedestrian(this, 0, {})
   }
   get zone() {
+    if (this.project) return this.project.wind ? 'North ridge · Wind farm' : 'Crown Square · High-rise'
+    if (this.clay?.sand) return 'Sand works · Drainage cut'
     return (
       locations[this.place] ||
       (this.m.heel ? 'Warehouse 01' : this.m.pivot ? 'Lifting yard' : 'Construction site')
     )
   }
   get target() {
+    if (this.project) return this.project.aim
+    if (this.clay && !this.phase) return this.source
     if (this.m.access) return this.phase ? this.goal : this.source
     return this.m.kind === 'mixer' || this.m.kind === 'tipper' || this.phase >= 2 || this.loaded
       ? this.goal
@@ -270,7 +287,14 @@ export class Session {
   get origin() {
     return this.m.pivot ? this.hook : this.m.heel ? this.fork : this.tool
   }
+  get routeReady() {
+    return cleared(this)
+  }
   get distance() {
+    if (this.m.access) {
+      if (!this.phase) return dist(this, this.source)
+      return Math.hypot(dist(this.tool, this.goal), this.tool.y - this.goal.y)
+    }
     return dist(this.origin, this.target)
   }
   get msg() {
@@ -288,6 +312,20 @@ export class Session {
       this.issues.push({ text, at: this.clock })
   }
   finish() {
+    if (this.job) {
+      if (!cleared(this) || (this.m.kind === 'mixer' && this.poured < (0.92 * this.mass) / 2400)) {
+        incident(
+          this,
+          'Incomplete delivery',
+          'The load was discharged before the route or pour was complete.',
+        )
+        return
+      }
+      if (!advanceJob(this)) return
+    }
+    this.complete()
+  }
+  complete() {
     this.done = true
     this.speed = 0
     this.phase = this.steps.length
@@ -324,7 +362,9 @@ export class Session {
     this.aligned =
       this.m.id === 'titan' ? abs(x) < 0.19 && abs(sin(frame.yaw - this.source.yaw)) < 0.21 : error < 0.126
     this.inPallet = this.aligned && abs(d - this.depth - 0.6) < 0.21
-    this.near = (this.loaded ? dist(this.source, this.goal) : this.distance) < this.radius
+    this.near =
+      (!this.loaded || cleared(this)) &&
+      (this.loaded ? dist(this.source, this.goal) : this.distance) < this.radius
   }
   updateTool() {
     const [x, y, z] = toolTip(this.m, this)
@@ -333,10 +373,16 @@ export class Session {
   tick(dt, k) {
     if (this.done) return
     this.time += dt
+    if (this.project) {
+      outside(this, dt)
+      tickInstallation(this, dt, k)
+      return
+    }
     racksStep(this, dt)
     fallStep(this, dt)
     if (this.event) {
       aftermath(this, dt)
+      if (this.clay) excavate(this, dt)
       remember(this)
       return
     }
@@ -373,7 +419,7 @@ export class Session {
       } else if (this.m.kind === 'mixer') updateMix(this, dt, axis, k)
       else {
         this.plant(dt, axis, slow, k)
-        if (['loader', 'excavator', 'tipper'].includes(this.m.kind)) {
+        if (!this.clay && ['loader', 'tipper'].includes(this.m.kind)) {
           if (this.spill <= 0.04) loadMotion(this, dt)
           if (this.spilled > 0.25 && !this.event)
             incident(
@@ -384,6 +430,7 @@ export class Session {
         }
       }
     }
+    if (this.job) updateJob(this, dt, k)
     this.wasF = !!k.KeyF
     response(this, dt)
     if (!this.done) {
@@ -500,13 +547,15 @@ export class Session {
       if (gas) this.warn('Travel locked · Lower body', true)
     } else if (this.helper && !this.lab && this.lift > 0.5) cap = min(cap, 0.68)
     if (this.helper && m.kind === 'mixer' && gas < 0) {
-      const gap = Math.hypot(this.z - 6.21 - this.goal.z, this.x)
-      if (this.z > this.goal.z + 5.94 && gap < 4) cap = min(cap, max(0.23, gap * 1.29))
+      const gap = this.job?.alignment
+        ? dist(this, this.job.alignment)
+        : Math.hypot(this.z - 6.21 - this.goal.z, this.x)
+      if ((this.job || this.z > this.goal.z + 5.94) && gap < 4) cap = min(cap, max(0.23, gap * 1.29))
     }
     if (m.access) {
       if (this.leg > 0.01 || (this.helper && this.lift > 0.02 && (m.legs || m.style === 'push'))) cap = 0
       else if (this.lift > 0.04 && this.helper) cap = min(cap, 0.35)
-      if (this.helper && this.z > 1.8 && gas > 0 && this.z < 4.8)
+      if (this.helper && this.z > 1.8 && gas > 0 && this.z < 4.8 && abs(this.x - this.source.x) < 1.6)
         cap = min(cap, max(0.08, (this.z - 1.8) * 0.98))
     }
     if (this.helper && m.kind === 'loader' && !this.loaded && this.distance < 3.7)
@@ -537,7 +586,13 @@ export class Session {
     const inertia = 1 + this.payload / p.kg
     const effort = clamp(abs(target - prior) / 0.69, 0, 1)
     this.effort = approach(this.effort, gas && !slowing && !this.braking ? max(0.2, effort) : 0, dt * 3.4)
-    const accel = ((1000 * p.push) / p.kg / inertia) * (1 - 0.29 * (abs(prior) / m.speed) ** 2) * traction
+    // The blade limits working speed. At low speed the tracks can still develop
+    // drawbar pull against wet rolling resistance, subject to the ground grip budget.
+    const pull =
+      m.kind === 'dozer' && this.lift < 0.16
+        ? traction + (1 - traction) * max(0, 1 - abs(prior) / 0.6)
+        : traction
+    const accel = ((1000 * p.push) / p.kg / inertia) * (1 - 0.29 * (abs(prior) / m.speed) ** 2) * pull
     const stop = p.brake / Math.sqrt(inertia)
     const braking = this.braking || gas * prior < 0
     const release = braking ? 1 : 0
@@ -555,6 +610,24 @@ export class Session {
     this.brakeDistance = this.speed ** 2 / (2 * min(roadGrip(this), stop) * (0.56 + 0.44 * this.grip))
     this.speed = approach(prior, this.braking ? 0 : target, dt * rate)
     movingResistance(this, target, dt)
+    // Loose material builds resistance in front of a tyre or track. Sample
+    // the leading edge only, so the carrier can always reverse out of a rut.
+    if (this.clay && this.speed) {
+      const tracked = m.id === 'strata'
+      let depth = 0
+      for (const side of [-0.41, 0, 0.41]) {
+        const wheel = local(
+          this,
+          side * m.width,
+          Math.sign(this.speed) * (tracked ? m.length * 0.44 : m.wheelbase * 0.5 + 0.29),
+        )
+        depth += bedHeight(this.clay, wheel.x, wheel.z) / 3
+      }
+      const resistance = clamp(depth / (tracked ? 0.39 : 0.32), 0, 1)
+      const drag = resistance ** 2 * ((p.push * 1000) / p.kg + (this.clay.sand ? 2.2 : 3.1))
+      this.speed = approach(this.speed, 0, drag * dt)
+      if (!this.speed && gas && resistance > 0.55) this.warn('Soft bank · Reverse clear')
+    }
     if (!this.helper && !sk && !this.braking) {
       const scrub =
         Math.min(roadGrip(this), abs(curvature) * prior * prior) *
@@ -782,6 +855,11 @@ export class Session {
         this.warn('Limit reached · Retract or lower', true)
       }
       if (this.height < landing + 0.122 && dir < 0 && this.phase === 2) {
+        if (!cleared(this) && dist(this.source, this.goal) < this.radius) {
+          this.height = landing + 0.14
+          this.updateFork()
+          return this.warn('Complete the numbered route first')
+        }
         if (abs(this.tilt) > 0.041 || abs(this.speed) > 0.15) {
           this.height = landing + 0.135
           this.warn('Stop and level the forks')
@@ -1104,7 +1182,7 @@ export class Session {
       if (v > 0.86) recordHit(this, v, this.mass, 'Hard landing')
     }
     const p = this.hook
-    this.near = this.distance < (this.loaded ? this.radius : 0.46)
+    this.near = (!this.loaded || cleared(this)) && this.distance < (this.loaded ? this.radius : 0.46)
     this.settled =
       Math.hypot(this.vx, this.vz) < 0.27 && (this.swing < 3.2 || (payingOut && this.tension < 0.32))
     if (this.m.rig === 'tandem' && abs(this.trim) > 0.19) this.settled = false
@@ -1144,8 +1222,9 @@ export class Session {
     const prev = { lift: this.lift, curl: this.curl, slew: this.slew, stick: this.stick }
     const p = this.profile,
       load = (this.fill * this.mass) / m.capacity
-    const f = this.flow,
-      dig = kind === 'excavator'
+    const dig = kind === 'excavator'
+    if (this.clay) soilStep(this, dt)
+    const f = this.flow
     this.spill = 0
     if (kind === 'roller') {
       if (k.KeyF && !this.wasF) this.vibrate = !this.vibrate
@@ -1167,31 +1246,79 @@ export class Session {
       } else if (lock) this.warn('Stop with rear centred on the pad')
       const b = behaviour[m.id]
       const hydraulicLoad = this.helper ? 0.24 : b.cut * (1 + 0.32 * this.curl + 0.185 * Math.abs(this.stick))
-      const speed = dir < 0 ? p.lower : p.raise * max(0.085, 1 - hydraulicLoad * load)
+      const speed =
+        dir < 0 ? p.lower * (1 - (this.clay?.drag || 0)) : p.raise * max(0.085, 1 - hydraulicLoad * load)
       const flow = valve(this, 'liftV', lock ? 0 : dir * f, speed, dt)
       this.lift = clamp(this.lift + dt * flow, 0, 1)
       if ((this.lift === 0 && flow < 0) || (this.lift === 1 && flow > 0)) this.liftV = 0
-      this.curl = clamp(this.curl + dt * valve(this, 'curlV', curl * f, p.curlRate, dt), 0, 1)
+      this.curl = clamp(
+        this.curl +
+          dt *
+            valve(
+              this,
+              'curlV',
+              curl * f,
+              p.curlRate * (dig ? (1 - 0.55 * this.clay.drag) * (1 - 0.33 * load) : 1),
+              dt,
+            ),
+        0,
+        1,
+      )
       if (dig) {
-        this.stick = clamp(this.stick + dt * valve(this, 'stickV', axis('KeyI', 'KeyU') * f, 0.76, dt), -1, 1)
+        this.stick = clamp(
+          this.stick +
+            dt * valve(this, 'stickV', axis('KeyI', 'KeyU') * f, 0.76 * (1 - (this.clay?.drag || 0)), dt),
+          -1,
+          1,
+        )
         if (this.stick === prev.stick) this.stickV = 0
-        this.slew += dt * valve(this, 'slewV', axis('KeyR', 'KeyF') * f, p.swing, dt, 0.34 + 0.26 * load)
+        this.slew +=
+          dt *
+          valve(
+            this,
+            'slewV',
+            axis('KeyR', 'KeyF') * f,
+            p.swing * (1 - 0.91 * (this.clay?.drag || 0)),
+            dt,
+            0.34 + 0.26 * load,
+          )
       }
     }
     this.updateTool()
     if (this.curl === prev.curl) this.curlV = 0
-    if (dig && this.tool.y < 0.002) {
-      // Solve the smallest boom correction that keeps teeth outside the ground.
-      let low = this.lift,
-        high = 1
-      for (let i = 0; i < 14; i++) {
-        this.lift = 0.5 * (low + high)
-        if (toolTip(m, this)[1] < 0.002) low = this.lift
-        else high = this.lift
+    // Loose ground resists a stroke without taking over the boom cylinder.
+    // Ease off down-pressure as the cutting edge enters the bank. The heel
+    // travels in its wake. Only solid subgrade can force a boom correction.
+    if (dig) {
+      const bank = this.clay
+      if (this.lift < prev.lift) {
+        const depth = bank.depth
+        const limit = (bank.sand ? 0.34 : 0.3) * (1 - 0.18 * this.fill)
+        const give = clamp((limit - depth) / 0.085, 0, 1)
+        if (give < 1) {
+          this.lift = prev.lift + (this.lift - prev.lift) * give
+          // Bleed the stopped cylinder's velocity too. Otherwise releasing
+          // Lower stores a second downward impulse for the next pull.
+          this.liftV *= give
+          this.updateTool()
+        }
       }
-      this.lift = high
-      this.liftV = max(0, this.liftV)
-      this.updateTool()
+      const grounded = () => {
+        const tool = attachment(m, this)
+        return tool.tip[1] < 0.005 || tool.heel[1] < 0.009
+      }
+      if (this.tool.y < 0.88 && grounded()) {
+        let low = this.lift,
+          high = 1
+        for (let i = 0; i < 14; i++) {
+          this.lift = 0.5 * (low + high)
+          if (grounded()) low = this.lift
+          else high = this.lift
+        }
+        this.lift = high
+        this.liftV = max(0, this.liftV)
+        this.updateTool()
+      }
     }
     const obstruction = this.blocked()
     if (obstruction) {
@@ -1213,9 +1340,10 @@ export class Session {
       this.liftV = this.stickV = this.slewV = this.curlV = 0
       if (dir || curl || axis('KeyR', 'KeyF') || axis('KeyI', 'KeyU')) this.warn(obstruction)
     }
+    if (dig) return excavate(this, dt)
     if (kind === 'tipper') {
       if (this.loaded) {
-        this.phase = this.distance < this.radius ? 1 : 0
+        this.phase = cleared(this) && this.distance < this.radius ? 1 : 0
         if (this.lift > 0.55 && ((this.phase === 1 && stopped) || !this.helper)) {
           if (!this.helper && !this.near && this.distance > this.radius) this.offPad = true
           this.unloading = true
@@ -1240,6 +1368,7 @@ export class Session {
           : this.finish()
     } else if (kind === 'roller' || kind === 'dozer') {
       const on = kind === 'roller' ? this.vibration > 0.31 : this.lift < 0.16
+      if (this.job?.approach) return
       if (this.phase === 2) {
         if (!on && stopped) this.finish()
         return
@@ -1252,15 +1381,9 @@ export class Session {
         if (this.passes >= 11.7) this.phase = 2
       } else if (this.distance < this.radius && abs(this.speed) >= limit) this.warn('Slow to a walking pace')
     } else {
+      if (this.job?.delivered) return
       if (!this.loaded) {
-        if (digClay(this, dt, dir)) return
-        if (
-          this.distance < 1.03 &&
-          this.tool.y < 0.21 &&
-          this.curl < 0.24 &&
-          abs(this.speed) < 0.46 &&
-          (!dig || dir < 0 || this.stickV < -0.02)
-        ) {
+        if (this.distance < 1.03 && this.tool.y < 0.21 && this.curl < 0.24 && abs(this.speed) < 0.46) {
           const resistance =
             1 +
             0.48 * max(0, this.mass / m.capacity - 0.7) +
@@ -1278,7 +1401,7 @@ export class Session {
         } else if (this.fill > 0) this.fill = max(0, this.fill - dt)
       } else {
         if (this.lift > 0.32 && this.phase === 1) this.phase = 2
-        if (this.phase >= 2) this.phase = this.distance < this.radius ? 3 : 2
+        if (this.phase >= 2) this.phase = cleared(this) && this.distance < this.radius ? 3 : 2
         if ((this.lab || !this.helper) && this.curl > 0.47 && this.phase !== 3 && this.tool.y > 0.45) {
           this.spill = (this.curl - 0.47) * 1.25
           this.dropLoss += this.spill * dt

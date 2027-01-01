@@ -1,3 +1,7 @@
+import { skyName } from './crane-stations.js'
+import { projectHud, projectMap, projectReadings } from './project-ui.js'
+import { bedHeight, quota } from './soil.js'
+import { checkpoint, gateLabel, gateDistance } from './jobs.js'
 import { status } from './lab-ui.js'
 import { controls, hint, mapDraw, toCode } from './controls.js'
 import { rad, craneHeight } from './sim.js'
@@ -38,6 +42,9 @@ import {
   Sun,
   Sunset,
   CloudRain,
+  Wind,
+  Eye,
+  EyeOff,
   ScanSearch,
   Search,
   Grid2x2,
@@ -78,6 +85,9 @@ const icons = {
   Sun,
   Sunset,
   CloudRain,
+  Wind,
+  Eye,
+  EyeOff,
   ScanSearch,
   Search,
   Grid2x2,
@@ -93,6 +103,13 @@ const stat = (i, k, v, u = '') =>
   `<div class="stat"><label>${icon(i)}${k}</label><strong>${v}<em>${u}</em></strong></div>`
 function instrument(s) {
   const m = s.m
+  if (s.project)
+    return (
+      stat('ArrowUpFromLine', s.phase ? 'Hook' : 'Jib', (s.phase ? s.hook : s.head).y.toFixed(1), 'm') +
+      stat('MoveHorizontal', 'Radius', Math.hypot(s.head.x, s.head.z).toFixed(1), 'm') +
+      stat('Gauge', 'Demand', Math.round(s.usage * 100) + '%') +
+      stat('Weight', 'On hook', (s.payload / 1000).toFixed(1), 't')
+    )
   if (m.rig === 'tandem')
     return (
       stat('Weight', 'Hoist A', Math.round(s.mass * s.fill * (1 - s.share)), 'kg') +
@@ -153,21 +170,38 @@ function instrument(s) {
       Math.round(s.lift * 100),
       '%',
     )
+  if (s.clay)
+    return (
+      h +
+      stat('MoveHorizontal', 'Reach', Math.round(100 * s.stick), '%') +
+      stat('RotateCcw', 'Tip', Math.round(100 * s.curl), '%') +
+      stat('Weight', 'Bucket', Math.round(100 * s.fill), '%')
+    )
   if (m.kind === 'dozer') return h + stat('MoveHorizontal', 'Strip', Math.round((s.passes / 12) * 100), '%')
   return h + stat('Weight', 'Load', Math.round(s.mass * s.fill), 'kg')
 }
 let prev,
+  lastMap = -Infinity,
   lastHud = 0
 export const isTouch = (opt) => opt.touch || matchMedia('(pointer:coarse)').matches || innerWidth <= 680
 export function showWeather(s) {
   const mode = s.weather
-  const name = { day: 'Daylight', dusk: 'Dusk', rain: 'Rain' }[mode]
+  const name = skyName[mode]
   const b = $('#weather')
-  b.title = name + ' · Change conditions (4)'
-  b.innerHTML = icon({ day: 'Sun', dusk: 'Sunset', rain: 'CloudRain' }[mode]) + '<span>' + name + '</span>'
+  b.title = name + (s.project?.weatherLock ? ' · Fixed challenge' : ' · Change conditions (4)')
+  b.innerHTML =
+    icon({ day: 'Sun', dusk: 'Sunset', rain: 'CloudRain', wind: 'Wind', squall: 'CloudRain' }[mode]) +
+    '<span>' +
+    name +
+    '</span>'
   b.setAttribute('aria-label', b.title)
 }
 export function setup(s, opt) {
+  document.body.classList.remove('incident')
+  document.body.classList.toggle('install', !!s.project)
+  $('#liftAction').hidden = true
+  $('#alignment').hidden = $('#transit').hidden = !s.project
+  $('#drill').classList.remove('priority')
   document.body.classList.toggle('touch', isTouch(opt))
   $('#machine i').innerHTML = icon(
     s.m.heel ? 'Forklift' : s.m.pivot ? 'Construction' : s.m.access ? 'ArrowUpFromLine' : 'Truck',
@@ -176,8 +210,16 @@ export function setup(s, opt) {
   $('#location span').textContent = s.zone
   $('#location b').innerHTML = icon(s.m.heel ? 'Warehouse' : 'HardHat')
   $('#title').textContent = s.title
-  $('#index').textContent = 'Practice ' + two(s.level + 1)
-  $('#segments').innerHTML = '<i></i>'.repeat(s.steps.length)
+  $('#index').textContent = s.project
+    ? 'Project ' + two(s.level + 1)
+    : s.job?.task
+      ? 'Challenge ' + two(s.job.task.index + 1)
+      : s.job
+        ? 'Shift ' + two(s.job.i + 1)
+        : 'Practice ' + two(s.level + 1)
+  $('#segments').innerHTML = '<i></i>'.repeat(
+    s.steps.length - (s.project?.wind ? 1 : 0) + (s.job?.gates.length || 0) + (s.job?.park ? 1 : 0),
+  )
   $('#map').hidden = !opt.map
   $('#map').classList.remove('big')
   $('#map').setAttribute('aria-expanded', 'false')
@@ -185,6 +227,8 @@ export function setup(s, opt) {
   $('#sound').setAttribute('aria-pressed', String(opt.sound))
   showWeather(s)
   $('#sound').innerHTML = icon(opt.sound ? 'Volume2' : 'VolumeX')
+  $('#touch').classList.toggle('excavating', !!s.clay)
+  s.concealed = false
   const full = controls(s.m)
   const split = full.findIndex((a) => a[0] === 'Shift') + 1
   const list = full.slice(0, split),
@@ -192,10 +236,11 @@ export function setup(s, opt) {
   $('#gauges').title = 'Show live instruments (T)'
   $('#gauges').setAttribute('aria-expanded', 'false')
   $('#telemetry').hidden = true
-  $('#keys').innerHTML = list
+  const legend = s.clay ? [...list.slice(0, 3), list[4], list[3], ...list.slice(5)] : list
+  $('#keys').innerHTML = legend
     .map(
       ([k, n], i) =>
-        `<div class="keyset ${i >= 5 ? 'optional' : ''}">${k
+        `<div class="keyset ${!s.project && i >= 5 && k !== 'R F' ? 'optional' : ''}">${k
           .split(' ')
           .map((v) => '<kbd>' + v + '</kbd>')
           .join('')}<span>${n}</span></div>`,
@@ -259,64 +304,155 @@ export function setup(s, opt) {
 }
 export function hud(view, now, force = false) {
   const { s, opt } = view
+  const gate = !s.project && checkpoint(s)
+  // Keep the scene visible until motion ends. Diagnosis belongs in the report.
+  if (s.event) {
+    if (!s.concealed) {
+      document.body.classList.add('incident')
+      s.concealed = true
+    }
+    return
+  }
   if (now - lastHud > 90 || force) {
     lastHud = now
     document.body.classList.toggle('manual', !s.helper)
     $('#helper').setAttribute('aria-pressed', String(s.helper))
-    $('#helper b').textContent = s.helper ? 'On' : 'Off'
-    $('#stage').textContent = two(Math.min(s.phase + 1, s.steps.length)) + ' / ' + two(s.steps.length)
-    const waiting = s.helper && (s.traffic?.active || s.traffic?.before) && !s.traffic.ok
-    $('#drill').classList.toggle('priority', !!(waiting || s.worker || s.parked))
-    $('#step').textContent = !s.helper
-      ? 'Free operation · ' +
-        (s.m.pivot
-          ? 'SWL ' + Math.round(s.rating).toLocaleString('en-GB') + ' kg'
-          : s.mass.toLocaleString('en-GB') + ' kg')
-      : waiting
-        ? 'Yield at the crossing'
+    const helperText = s.helper ? 'On' : 'Off'
+    if ($('#helper b').textContent !== helperText) $('#helper b').textContent = helperText
+    if (s.project) {
+      status(s)
+      projectHud(s, isTouch(opt))
+    } else if (!view.hideInfo) {
+      const j = s.job,
+        slots = $$('#segments i').length
+      const offset = s.m.kind === 'tipper' || s.m.kind === 'mixer' ? 0 : 2
+      const current = j?.delivered
+        ? slots - 1
+        : gate && j?.gates.length
+          ? offset + j.next
+          : s.phase + (j?.next || 0)
+      $('#stage').textContent =
+        j && s.clay?.sand
+          ? 'Path ' + s.source.path + ' · ' + s.source.section + '/' + j.rounds / 2
+          : j?.rounds > 1
+            ? 'Part ' + (j.round + 1) + ' / ' + j.rounds
+            : two(Math.min(current + 1, slots)) + ' / ' + two(slots)
+      const waiting = s.helper && (s.traffic?.active || s.traffic?.before) && !s.traffic.ok
+      $('#drill').classList.toggle('priority', !!(waiting || s.worker || s.parked))
+      $('#step').textContent = gate
+        ? gateLabel(s, gate)
+        : !s.helper && !s.job
+          ? 'Free operation · ' +
+            (s.m.pivot
+              ? 'SWL ' + Math.round(s.rating).toLocaleString('en-GB') + ' kg'
+              : s.clay
+                ? Math.round(s.clay.volume * s.clay.density).toLocaleString('en-GB') + ' kg in bucket'
+                : s.mass.toLocaleString('en-GB') + ' kg')
+          : waiting
+            ? 'Yield at the crossing'
+            : s.worker
+              ? 'Wait for the worker to clear'
+              : s.steps[s.phase] || 'Drill complete'
+      if (s.clay && j && !s.done)
+        $('#step').textContent +=
+          ' · ' +
+          Math.min(
+            100,
+            Math.floor(
+              (100 * (s.clay.credit + s.clay.marked + s.clay.flights.reduce((sum, p) => sum + p.marked, 0))) /
+                quota(s),
+            ),
+          ) +
+          '% of cut'
+      $('#hint').textContent = !s.helper
+        ? ''
         : s.worker
-          ? 'Wait for the worker to clear'
-          : s.steps[s.phase] || 'Drill complete'
-    $('#hint').textContent = !s.helper
-      ? ''
-      : s.worker
-        ? s.started
-          ? 'Watch the crossing and stay stopped.'
-          : 'Stay stopped and press ' + (isTouch(opt) ? (s.m.pivot ? 'Hold' : 'Brake') : 'Space') + '.'
-        : hint(s, isTouch(opt))
-    $$('#segments i').forEach((el, i) => el.classList.toggle('lit', i <= s.phase))
-    $('#camera span').textContent = view.name
+          ? s.started
+            ? 'Watch the crossing and stay stopped.'
+            : 'Stay stopped and press ' + (isTouch(opt) ? (s.m.pivot ? 'Hold' : 'Brake') : 'Space') + '.'
+          : hint(s, isTouch(opt))
+      $$('#segments i').forEach((el, i) => el.classList.toggle('lit', i <= current))
+    }
+    if ($('#camera span').textContent !== view.name) $('#camera span').textContent = view.name
     $('#camera').setAttribute('aria-label', 'Cycle camera · ' + view.name)
-    $('#detail').classList.toggle('on', view.mode >= 4)
-    $('#notice').textContent = status(s) || (s.worker ? 'Worker crossing · Stop and wait' : '')
+    if (s.project) {
+      const cab = $('#cabView')
+      const label = view.mode === 8 ? 'Operator seat' : 'Cab detail'
+      if (cab.textContent !== label) cab.textContent = label
+      cab.setAttribute('aria-pressed', String(view.mode === 8))
+    }
+    $('#workView').setAttribute('aria-pressed', String(view.mode === 7))
+    $('#detail').classList.toggle('on', (view.mode >= 4 && view.mode < 7) || view.mode === 8)
+    $('#notice').textContent = s.project
+      ? s.alertEnd > s.time
+        ? s.alert
+        : s.usage > 1
+          ? 'Overload · ' + Math.round(100 * s.usage) + '%'
+          : ''
+      : status(s) || (s.worker ? 'Worker crossing · Stop and wait' : '')
     const active = (key, state) =>
       document.querySelector('[data-key="' + key + '"]')?.classList.toggle('latched', !!state)
     active('KeyK', s.parked)
     active('KeyN', s.lights)
     active('KeyF', s.m.kind === 'roller' && s.vibrate)
     active('KeyJ', s.m.pivot ? s.jack > 0.97 : s.highAmplitude)
+    if (view.hideInfo) return
     const t = $('#telemetry')
-    if (!t.hidden) t.innerHTML = readings(s)
+    if (!t.hidden) {
+      const text = s.project ? projectReadings(s) : readings(s)
+      if (text !== view.lastReadings) t.innerHTML = view.lastReadings = text
+    }
     const gauges = instrument(s)
     if (gauges !== prev) {
       $('#gauges').innerHTML = gauges
       prev = gauges
     }
-    if (opt.map) mapDraw(ctx, s, $('#map').classList.contains('big'))
+    if (opt.map && (force || now - lastMap > 145)) {
+      lastMap = now
+      if (s.project) projectMap(ctx, s)
+      else mapDraw(ctx, s, $('#map').classList.contains('big'))
+    }
   }
+  if (view.hideInfo) return
   const el = $('#marker')
-  const h = s.m.access
-    ? s.target.y + 0.21
-    : s.m.pivot
-      ? s.loaded
-        ? 0.28 + s.deck
-        : 2.22
-      : s.m.heel
-        ? s.loaded
-          ? s.goal.y + 0.19
-          : 1.35
-        : 0.96
-  const { x, y, behind } = view.project(s.target, h)
+  if (s.project) {
+    const p = s.project,
+      point = s.phase === 1 ? s.source : p.wind ? { ...s.goal, x: s.goal.x - p.offset } : s.goal
+    const { x, y, behind } = view.project(point, point.y + (p.wind ? 2.3 : 1.1))
+    el.hidden =
+      !s.helper ||
+      !opt.markers ||
+      behind ||
+      view.mode > 2 ||
+      s.phase === 0 ||
+      s.phase > 3 ||
+      s.done ||
+      y < 112 ||
+      y > innerHeight - 70 ||
+      x < 65 ||
+      x > innerWidth - 65
+    if (!el.hidden) {
+      el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) translate(-50%,-100%)'
+      el.querySelector('span').textContent = s.phase === 1 ? 'Pickup' : p.wind ? 'Blade root' : 'Roof bay'
+    }
+    return
+  }
+  const h = gate
+    ? gate.y + 0.24
+    : s.clay && s.phase === 0
+      ? bedHeight(s.clay, s.source.x, s.source.z) + 0.22
+      : s.m.access
+        ? s.target.y + 0.21
+        : s.m.pivot
+          ? s.loaded
+            ? 0.28 + s.deck
+            : 2.22
+          : s.m.heel
+            ? s.loaded
+              ? s.goal.y + 0.19
+              : 1.35
+            : 0.96
+  const { x, y, behind } = view.project(gate || s.target, h)
   el.hidden =
     (s.m.pivot && (view.mode === 1 || view.mode === 3) && s.phase === 0) ||
     view.mode >= 4 ||
@@ -324,8 +460,8 @@ export function hud(view, now, force = false) {
     !opt.markers ||
     behind ||
     s.done ||
-    (s.m.heel && (s.phase === 1 || s.phase === 3)) ||
-    (s.m.pivot && s.phase === 1) ||
+    (s.m.heel && !gate && (s.phase === 1 || s.phase === 3)) ||
+    (s.m.pivot && s.phase === 1 && !gate) ||
     y < 74 ||
     y > innerHeight - 60 ||
     x < 57 ||
@@ -335,7 +471,7 @@ export function hud(view, now, force = false) {
     el.querySelector('span').textContent =
       s.m.pivot && s.phase === 0
         ? Math.max(0, s.hook.y - craneHeight).toFixed(1) + ' m ↓'
-        : s.distance.toFixed(1) + ' m'
+        : (gate ? gateDistance(s, gate) : s.distance).toFixed(1) + ' m'
   }
 }
 
@@ -426,7 +562,10 @@ function readings(s) {
                         ['Bucket', f(s.fill * 100, '%', 0)],
                         ...(m.kind === 'excavator'
                           ? [
-                              ['Stick trim', f((s.stick * 0.67) / rad, '°', 0)],
+                              [
+                                'Stick trim',
+                                f((s.stick * (s.stick < 0 ? 0.5 - 0.15 * s.lift : 0.67)) / rad, '°', 0),
+                              ],
                               ['Slew', f((s.slew / rad) % 360, '°', 0)],
                             ]
                           : [
@@ -446,7 +585,14 @@ function readings(s) {
     )
   if (m.rig === 'float') rows.push(['Trim', f(s.trimHull / rad, '°', 1)])
   if (m.pivot) rows.push(['SWL', f(s.rating, ' kg', 0)])
-  if (s.clay) rows.push(['Excavated', f(s.clay.volume, ' m³')])
+  if (s.clay)
+    rows.push(
+      ['Excavated', f(s.clay.removed, ' m³')],
+      ['In bucket', f(s.clay.volume * 1000, ' L', 1)],
+      ['Cut depth', f(s.clay.depth * 100, ' cm', 1)],
+      ['Outside target', f(s.clay.spilled, ' m³')],
+      ['Delivered', f(s.clay.delivered, ' m³')],
+    )
   if (m.pivot)
     rows.push(
       ['Wind', f(Math.hypot(s.wind.x, s.wind.z), ' m/s', 1)],

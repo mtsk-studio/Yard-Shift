@@ -1,3 +1,6 @@
+import { projectSite, projectWorld } from './project-sites.js'
+import { projectWind } from './installation.js'
+import { projectCamera } from './project-camera.js'
 import { createWeather } from './weather.js'
 import { createSurfaceFX } from './surface-fx.js'
 import { outside } from './conditions.js'
@@ -12,7 +15,7 @@ import { Session, clamp, rad, local } from './sim.js'
 import { createLift } from './lifts.js'
 import { createHeavy } from './heavy.js'
 import { deckPoint } from './lift-motion.js'
-import { seatRig } from './ground-contact.js'
+import { prepareGround, seatRig } from './ground-contact.js'
 import { createProps } from './props.js'
 
 function remove(root) {
@@ -31,6 +34,10 @@ function remove(root) {
   for (const obj of dispose) obj.dispose()
 }
 
+const nextPaint = () => new Promise((resolve) => requestAnimationFrame(resolve))
+// Give input and the loading view a turn between CPU build stages, without
+// requiring another screen refresh after every stage.
+const yieldBuild = () => globalThis.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0))
 export class View {
   constructor(canvas, opt) {
     this.opt = opt
@@ -58,18 +65,24 @@ export class View {
     this.look = new T.Vector3()
     this.tmp = new T.Vector3()
     this.fallBounds = new T.Box3()
+    this.preFall = new T.Vector3()
+    this.preAim = new T.Quaternion()
+    this.pivotPoint = new T.Vector3()
+    this.rollAxis = new T.Vector3()
+    this.rollRotation = new T.Quaternion()
+    this.shift = new T.Vector3()
     this.fallSize = new T.Vector3()
     this.sky = new T.HemisphereLight(0xd7ebff, 0xc9bdb2, 1.36)
     const sun = (this.sun = new T.DirectionalLight(0xfff0d9, 2.35))
     sun.castShadow = true
     const sh = sun.shadow
-    sh.mapSize.setScalar(mobile ? 1024 : 2048)
+    sh.mapSize.setScalar(mobile ? 1024 : 1536)
     sh.normalBias = 0.018
     sh.bias = -0.00016
     sh.radius = 2.2
     scene.add(this.sky, sun, sun.target)
     this.samples = []
-    this.ratio = 1
+    this.ratio = mobile ? 0.88 : 1
     this.optics = optics(this)
     this.resetCamera()
     this.resize()
@@ -82,9 +95,11 @@ export class View {
   }
   setWeather(mode) {
     const s = this.s
-    s.weather = ['day', 'dusk', 'rain'].includes(mode) ? mode : 'day'
-    s.lights = s.weather !== 'day'
+    if (s.project?.weatherLock) mode = s.weatherStart
+    s.weather = ['day', 'dusk', 'rain', 'wind', 'squall'].includes(mode) ? mode : 'day'
+    s.lights = s.weather !== 'day' && s.weather !== 'wind'
     outside(s, 0)
+    if (s.project) projectWind(s)
     this.renderer.shadowMap.needsUpdate = true
   }
   async load(m, level = 0, lab = null) {
@@ -96,6 +111,8 @@ export class View {
       remove(this.model?.root)
       this.model = model
       this.scene.add(model.root)
+      prepareGround(model.root)
+      await yieldBuild()
       this.windows = new Set()
       if (!m.heel)
         model.root.traverse((o) => {
@@ -103,7 +120,7 @@ export class View {
         })
     }
     if (kind !== this.kind) {
-      const world = createWorld(kind)
+      const world = m.project ? projectWorld(m) : createWorld(kind)
       remove(this.world?.root)
       this.world = world
       this.kind = kind
@@ -114,18 +131,43 @@ export class View {
       this.sun.intensity = indoor ? 2.32 : 2.46
       this.sky.intensity = indoor ? 1.19 : 1.17
       this.scene.environmentIntensity = indoor ? 0.36 : 0.44
+      await yieldBuild()
     }
-    const span = m.rig === 'air' ? 33 : m.rig === 'float' ? 24 : m.pivot ? 19 : m.heel ? 8 : 12,
+    this.camera.near = m.project ? 0.155 : 0.055
+    this.camera.far = m.project ? 1300 : 320
+    this.camera.updateProjectionMatrix()
+    const span = m.project
+        ? m.project === 'wind'
+          ? 96
+          : 63
+        : m.rig === 'air'
+          ? 33
+          : m.rig === 'float'
+            ? 24
+            : m.pivot
+              ? 19
+              : m.heel
+                ? 8
+                : 12,
       cam = this.sun.shadow.camera
-    Object.assign(cam, { left: -span, right: span, top: span, bottom: -span, near: 0.4, far: 90 })
+    Object.assign(cam, {
+      left: -span,
+      right: span,
+      top: span,
+      bottom: -span,
+      near: 0.4,
+      far: m.project ? 430 : 90,
+    })
     cam.updateProjectionMatrix()
     this.s = new Session(m, this.world, level, lab, this.opt.helper !== false)
-    this.setWeather(this.opt.weather)
+    this.setWeather(this.s.weatherStart ?? this.s.job?.weather ?? this.opt.weather)
     this.atmosphere = createWeather(this)
-    this.groundFX = createSurfaceFX(this.s, this.mobile || this.opt.quality === 'Low')
+    this.groundFX = m.project
+      ? { root: new T.Group(), update() {} }
+      : createSurfaceFX(this.s, this.mobile || this.opt.quality === 'Low')
     this.scene.add(this.atmosphere.root, this.groundFX.root)
     remove(this.props?.root)
-    this.props = createProps(this.s)
+    this.props = m.project ? projectSite(this.s) : createProps(this.s)
     this.hall =
       this.s.place === 'works'
         ? [-1, 1].map((side) => this.props.root.getObjectByName('Bridge wall ' + side))
@@ -133,11 +175,25 @@ export class View {
     this.hallRoof = this.hall ? this.props.root.getObjectByName('Bridge roof') : null
     this.scene.add(this.props.root)
     this.renderer.shadowMap.needsUpdate = true
-    this.resetCamera()
+    this.fallDistance = 0
+    this.resetCamera(this.s.project ? 7 : 0)
+    this.shadowTime = undefined
+    this.samples.length = 0
+    this.recoverFrames = this.cooldown = 0
+    await yieldBuild()
+    // Keep the cover in place for shader linking and the first shadow/texture pass.
+    this.pose(0)
+    this.props.update()
+    this.follow(0)
+    if (this.renderer.extensions.has('KHR_parallel_shader_compile')) {
+      await this.renderer.compileAsync(this.scene, this.camera)
+    } else this.renderer.compile(this.scene, this.camera)
     this.draw(0)
+    await nextPaint()
     return this.s
   }
   resetCamera(mode = 0) {
+    this.watching = null
     this.mode = mode
     this.zoom = 1
     this.az = this.el = 0
@@ -161,9 +217,25 @@ export class View {
               ? 1.241
               : 0.81
     this.pitch = this.s?.m.rig === 'air' ? 0.078 : this.s?.m.rig === 'float' ? 0.318 : 0.31
+    if (this.s?.project) {
+      this.yawOffset = this.s.project.wind ? 0.45 : -1.86
+      this.pitch = this.s.project.wind ? 0.17 : 0.24
+    }
     this.active = false
   }
   get name() {
+    if (this.s?.project)
+      return [
+        'Site',
+        'Cab',
+        'Plan',
+        'Hook',
+        this.s.project.wind ? 'Carrier' : 'Climber',
+        'Head',
+        this.s.project.wind ? 'Flange' : 'Bearing',
+        'Work view',
+        'Cab detail',
+      ][this.mode]
     return [
       this.orbit ? 'Orbit' : this.s?.m.pivot ? 'Site' : 'Chase',
       'Cab',
@@ -185,24 +257,54 @@ export class View {
         ? Math.min(1.78, devicePixelRatio)
         : q === 'Low'
           ? 0.74
-          : Math.min(this.mobile ? 1.55 : 1.32, devicePixelRatio) * this.ratio
-    this.renderer.setPixelRatio(ratio)
-    this.renderer.setSize(w, h, false)
+          : Math.min(this.mobile ? 1.55 : 1.32, devicePixelRatio)
+    const target =
+      q === 'Auto'
+        ? Math.min(ratio, Math.sqrt((this.mobile ? 1250000 : 2300000) / (w * h))) * this.ratio
+        : ratio
+    const buffer = this.renderer.domElement
+    if (this.renderer.getPixelRatio() !== target) {
+      // Render at the new scale and size with a single drawing-buffer allocation.
+      this.renderer.setDrawingBufferSize(w, h, target)
+    }
+    if (buffer.width !== Math.floor(w * target) || buffer.height !== Math.floor(h * target))
+      this.renderer.setSize(w, h, false)
     this.sun.castShadow = q !== 'Low'
+    const mapSize = q === 'High' ? 2048 : this.mobile ? 1024 : 1536
+    if (this.sun.shadow.mapSize.x !== mapSize) {
+      const shadow = this.sun.shadow
+      shadow.map?.dispose()
+      shadow.map = null
+      shadow.mapSize.setScalar(mapSize)
+    }
     this.renderer.shadowMap.needsUpdate = true
     this.samples.length = 0
   }
   profile(dt) {
-    if (this.opt.quality !== 'Auto' || dt > 0.15) return
-    this.samples.push(dt)
-    if (this.samples.length < 120) return
-    const avg = this.samples.reduce((a, b) => a + b) / this.samples.length
-    this.samples.length = 0
-    if (avg > 0.039 && this.ratio > 0.67) {
-      this.ratio = Math.max(0.66, this.ratio - 0.14)
+    // Use a short window to find a sustainable resolution once. Long gaps
+    // when the browser suspends a tab are not GPU timings.
+    if (this.opt.quality !== 'Auto' || dt <= 0 || dt > 0.24) return
+    const samples = this.samples
+    samples.push(dt)
+    if (samples.length < 32) return
+    samples.sort((a, b) => a - b)
+    const typical = samples[16],
+      slow = samples[25]
+    samples.length = 0
+    this.recoverFrames = typical < 0.018 && slow < 0.022 ? (this.recoverFrames || 0) + 32 : 0
+    if (this.cooldown > 0) {
+      this.cooldown--
+      return
+    }
+    if ((typical > 0.029 || slow > 0.044) && this.ratio > 0.63) {
+      const factor = Math.sqrt(0.022 / Math.max(typical, slow * 0.63))
+      this.ratio = Math.max(0.62, Math.min(this.ratio - 0.085, this.ratio * factor))
+      this.cooldown = 2
       this.resize()
-    } else if (avg < 0.019 && this.ratio < 1) {
-      this.ratio = Math.min(1, this.ratio + 0.05)
+    } else if (this.recoverFrames >= 384 && this.ratio < 1) {
+      this.recoverFrames = 0
+      this.ratio = Math.min(1, this.ratio + 0.07)
+      this.cooldown = 4
       this.resize()
     }
   }
@@ -217,9 +319,11 @@ export class View {
     }
   }
   zoomBy(mult) {
-    this.zoom = clamp(this.zoom * mult, this.mode >= 4 ? 0.36 : 0.58, this.mode >= 4 ? 2.25 : 1.75)
+    const limit = this.s?.project && this.mode === 8 ? 0.44 : this.mode >= 4 ? 0.36 : 0.58
+    this.zoom = clamp(this.zoom * mult, limit, this.mode >= 4 ? 2.25 : 1.75)
   }
   follow(dt) {
+    if (this.s.project) return projectCamera(this)
     const { s, camera: c, look } = this,
       m = s.m,
       portrait = c.aspect < 0.93
@@ -426,7 +530,7 @@ export class View {
       c.lookAt(look)
     } else {
       const ease = 1 - Math.exp(-dt * 2.55)
-      if (this.active && !this.orbit && !m.pivot) {
+      if (this.active && !this.orbit && !m.pivot && (!s.clay || Math.abs(s.speed) > 0.07)) {
         this.yawOffset +=
           ((m.access
             ? 1.18
@@ -527,8 +631,11 @@ export class View {
             : m.kind === 'excavator'
               ? 1.92 + 4.6 * Math.sin(0.44 + 0.72 * s.lift)
               : s.tool.y + 1.53
-        look.y = Math.max(look.y, extent * 0.49)
-        distance = Math.max(distance, (extent * 1.55 + m.length * 0.39) * this.zoom * scale)
+        // Anchor the camera to the carrier throughout the digging stroke.
+        // Reframe gradually only when the elbow rises beyond the work view.
+        const envelope = s.clay ? Math.max(5.1, extent) : extent
+        look.y = Math.max(look.y, envelope * 0.49)
+        distance = Math.max(distance, (envelope * 1.55 + m.length * 0.39) * this.zoom * scale)
       }
       if (m.heel && this.active && !this.orbit && !portrait)
         distance *= 1 + Math.max(0, this.pitch - 0.31) * 0.45
@@ -560,10 +667,21 @@ export class View {
       if (s.event && !m.pivot && s.tipAngle > 0.015) {
         // The normal camera tracks the tool as if upright. During a roll the
         // actual cab, platform and mast now lie to one side of that point.
-        this.fallBounds.setFromObject(this.model.root)
-        this.fallBounds.getCenter(look)
-        const { x, y, z } = this.fallBounds.getSize(this.fallSize)
-        distance = Math.max(4.1, Math.hypot(x, y, z) * 1.39) * this.zoom * scale
+        const root = this.model.root
+        // Once controls stop, track a fixed point in the rolling body.
+        // Recomputing world-axis bounds inflated the frame mid-roll.
+        if (!this.fallDistance) {
+          this.fallBounds.setFromObject(root)
+          this.fallCenter = this.fallBounds.getCenter(new T.Vector3())
+          root.worldToLocal(this.fallCenter)
+          this.fallDistance = Math.max(4.4, this.fallBounds.getSize(this.fallSize).length() * 1.37)
+        }
+        look.copy(this.fallCenter).applyQuaternion(root.quaternion).add(root.position)
+        distance = this.fallDistance * this.zoom * scale
+      } else if (s.event && m.heel && (s.drop || s.loose)) {
+        const p = s.source
+        look.lerp(p, 0.42)
+        distance = Math.max(distance, (s.height + 1.2) * 1.78 * scale)
       }
       if (m.heel && !s.rackFailure) {
         distance = this.limitCamera(look, yaw, pitch, distance)
@@ -576,6 +694,20 @@ export class View {
         look.z + distance * Math.cos(yaw) * Math.cos(pitch),
       )
       c.lookAt(look)
+    }
+    if (s.event && this.preFall && s.incidentTime < 0.44) {
+      const u = s.incidentTime / 0.44
+      const fade = 1 - u * u * (3 - 2 * u)
+      c.position.lerp(this.preFall, fade)
+      c.quaternion.slerp(this.preAim, fade)
+    }
+    if (s.event && s.lastImpact !== undefined && this.mode === 0) {
+      const t = s.incidentTime - s.lastImpact
+      if (t >= 0 && t < 0.44) {
+        const kick = Math.exp(-t * 10) * Math.min(1, s.impact)
+        c.position.y += 0.064 * kick * Math.sin(t * 89)
+        c.rotateZ(0.007 * kick * Math.sin(t * 76))
+      }
     }
     if (c.fov !== fov) {
       c.fov = fov
@@ -610,6 +742,7 @@ export class View {
     return Math.max(1.5, max)
   }
   pose(dt) {
+    if (this.s.project) return this.model.update(this.s, dt)
     const { s } = this
     // Tyres, tracks and forks share the contact plane. Suspension moves the cab camera.
     this.model.root.position.set(s.x, 0, s.z)
@@ -617,6 +750,12 @@ export class View {
     const unit = this.model.root
     if (s.event && !s.seenEvent) {
       s.seenEvent = true
+      this.preFall ??= new T.Vector3()
+      this.preAim ??= new T.Quaternion()
+      this.preFall.copy(this.camera.position)
+      this.preAim.copy(this.camera.quaternion)
+      this.fallDistance = 0
+      this.backwards = false
       this.resetCamera(0)
       this.yawOffset = (s.m.pivot ? 1.21 : 1.09) * (s.tipDir[0] > 0 ? 1 : -1)
       this.zoom = 1.23
@@ -634,12 +773,10 @@ export class View {
     }
     if (s.tipAngle > 0) {
       const [x, z] = s.tipDir
-      const pivot = new T.Vector3(x * s.pivotDistance, 0, z * s.pivotDistance)
-      const fall = new T.Quaternion().setFromAxisAngle(new T.Vector3(z, 0, -x), s.tipAngle)
-      unit.rotation.set(0, s.yaw, 0)
-      unit.position
-        .set(s.x, 0, s.z)
-        .add(pivot.clone().sub(pivot.clone().applyQuaternion(fall)).applyQuaternion(unit.quaternion))
+      const pivot = this.pivotPoint.set(x * s.pivotDistance, 0, z * s.pivotDistance)
+      const fall = this.rollRotation.setFromAxisAngle(this.rollAxis.set(z, 0, -x), s.tipAngle)
+      this.shift.copy(pivot).applyQuaternion(fall)
+      unit.position.add(pivot.sub(this.shift).applyQuaternion(unit.quaternion))
       unit.quaternion.multiply(fall)
     }
     this.model.update(s, dt)
@@ -652,9 +789,26 @@ export class View {
     updateRacks(s)
     const px = Math.round((s.m.rig === 'air' ? s.head.x : s.x) * 4) / 4,
       pz = Math.round((s.m.rig === 'air' ? s.head.z : s.z) * 4) / 4
-    sun.target.position.set(px, 0, pz)
+    sun.target.position.set(px, s.project ? (s.project.wind ? 63 : 43) : 0, s.project ? -12 : pz)
     sun.position.set(px - 15, 32, pz - 9)
-    if (this.shadowTime === undefined || s.time - this.shadowTime > (this.mobile ? 1 / 28 : 1 / 60) || !dt) {
+    const idleLift =
+      s.project &&
+      !s.event &&
+      !s.pump &&
+      !s.project.held &&
+      !s.project.opening &&
+      s.project.speed < 0.035 &&
+      Math.abs(s.lineV) < 0.015
+    const rate = idleLift
+      ? 6
+      : this.opt.quality === 'High'
+        ? 60
+        : this.mobile || this.ratio < 0.86
+          ? 15
+          : s.event
+            ? 30
+            : 24
+    if (this.shadowTime === undefined || s.time - this.shadowTime >= 1 / rate || !dt) {
       r.shadowMap.needsUpdate = true
       this.shadowTime = s.time
     }

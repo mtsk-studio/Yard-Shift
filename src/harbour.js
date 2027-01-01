@@ -14,6 +14,10 @@ const ocean = {
     textureMatrix: { value: null },
     seconds: { value: 0 },
     waves: { value: 1 },
+    storm: { value: 0 },
+    dusk: { value: 0 },
+    berthA: { value: new T.Vector2() },
+    berthB: { value: new T.Vector2() },
     lightLevel: { value: 1 },
     sunDirection: { value: new T.Vector3(-0.55, 0.71, -0.44) },
   },
@@ -32,58 +36,122 @@ const ocean = {
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
  }`,
   fragmentShader: `
- uniform float seconds,waves,lightLevel;
+ // Water created with Undavell by MTSK Studio - https://github.com/mtsk-studio/undavell
+ // Adapted passage.js optics and facet visibility for Yard Shift's planar camera.
+ // World xz in metres. Weather, wetness and illumination are supplied by tide().
+ uniform float seconds,waves,lightLevel,storm,dusk;
  uniform sampler2D tDiffuse;
  uniform vec3 sunDirection;
+ uniform vec2 berthA,berthB;
  varying vec3 wp;
  varying vec4 reflected;
- vec2 ripple(vec2 p,float t){
-    vec2 d=vec2(.011,.015)*cos(dot(p,vec2(.14,.19))+.96*t)+vec2(-.0086,.0056)*cos(dot(p,vec2(-.225,.149))+1.33*t);
-    d-=vec2(.017,.005)*sin(dot(p,vec2(.72,.22))-1.98*t);
-    d+=vec2(-.007,.021)*cos(dot(p,vec2(-.5,1.5))-2.48*t);
-    vec2 w=p+.09*sin(p.yx*2.11-t)+.036*sin(p*5.08+1.5*t);
-    d+=.028*vec2(cos(dot(w,vec2(2.6,4.73))-4.1*t),sin(dot(w,vec2(3.64,-4.86))+4.7*t));
-    float f=1.-smoothstep(.035,.19,length(fwidth(p)));
-    vec2 u=w+.052*sin(w.yx*9.2-2.*t);
-    d+=f*.026*vec2(sin(dot(u,vec2(11.51,8.86))+6.37*t),cos(dot(u,vec2(12.1,-17.9))-7.5*t));
-    d+=f*.021*vec2(cos(dot(u,vec2(22.5,-29.6))+10.*t),sin(dot(u,vec2(15.81,28.74))+9.*t));
-    return d;
+ const float ior=1.333, fresnelPower=4.35,mirrorWarp=.83,glintLimit=.155;
+ float waterFresnel(float facing,float powerScale){
+   float ratio=(ior-1.)/(ior+1.);
+   float base=ior==1.333?.0204:ratio*ratio;
+   return base+(1.-base)*pow(clamp(1.-facing,.0,1.),fresnelPower*powerScale);
+ }
+ vec3 mirrorRay(vec3 v,vec3 n){
+   vec3 normal=normalize(vec3(n.x*mirrorWarp,max(.001,n.y),n.z*mirrorWarp));
+   return reflect(-v,normal);
+ }
+ float limitGlint(float highlight){
+   return highlight/(1.+glintLimit*max(.0,highlight));
+ }
+ float hash21(vec2 st){
+   vec3 p=fract(st.xyx*vec3(.1031,.1030,.0973));
+   p+=dot(p,p.yzx+33.33);
+   return fract((p.x+p.y)*p.z);
+ }
+ float field(vec2 p){
+   vec2 cell=floor(p),t=fract(p);t=t*t*(3.-2.*t);
+   return mix(mix(hash21(cell),hash21(cell+vec2(1.,0.)),t.x),
+     mix(hash21(cell+vec2(0.,1.)),hash21(cell+1.),t.x),t.y);
+ }
+ float boxDistance(vec2 p,vec2 span){
+   vec2 d=abs(p)-span;
+   return length(max(d,vec2(0.)))+min(max(d.x,d.y),0.);
+ }
+ vec2 ripple(vec2 p,float t,float footprint){
+   vec2 d=vec2(.00854,.01159)*cos(dot(p,vec2(.14,.19))+.96*t)+vec2(-.00855,.00566)*cos(dot(p,vec2(-.225,.149))+1.33*t);
+   d-=vec2(.01728,.00528)*sin(dot(p,vec2(.72,.22))-1.98*t);
+   d+=vec2(-.007,.021)*cos(dot(p,vec2(-.5,1.5))-2.48*t);
+   vec2 w=p+.22*sin(p.yx*1.39-.45*t)+.17*field(p*.73+t*.08);
+   float broad=1.-smoothstep(.08,.46,footprint);
+   d+=broad*.019*vec2(cos(dot(w,vec2(2.6,4.73))-4.1*t),sin(dot(w,vec2(3.64,-4.86))+4.7*t));
+   float fine=1.-smoothstep(.017,.135,footprint);
+   vec2 u=w+.052*sin(w.yx*9.2-2.*t);
+   d+=fine*.018*vec2(sin(dot(u,vec2(11.51,8.86))+6.37*t),cos(dot(u,vec2(12.1,-17.9))-7.5*t));
+   d+=fine*.012*vec2(cos(dot(u,vec2(22.5,-29.6))+10.*t),sin(dot(u,vec2(15.81,28.74))+9.*t));
+   if(storm>.1&&fine>.01){
+     vec2 cell=p*2.62,q=fract(cell)-.5;
+     float age=fract(t*1.22+hash21(floor(cell)));
+     float r=length(q),ring=r-age*.47;
+     d+=fine*.088*q/max(.03,r)*sin(ring*58.)*(1.-age)*exp(-abs(ring)*21.);
+   }
+   return d;
  }
  void main(){
-    vec3 eye=cameraPosition-wp;
-    float dist=length(eye);
-    vec3 v=eye/max(.001,dist);
-    vec2 p=wp.xz;
-    vec2 d=ripple(p,seconds)*waves;
-    vec3 n=normalize(vec3(-d.x,1.,-d.y));
-    vec3 r=reflect(-v,n);
-    float fres=.105+.895*pow(1.-max(.0,dot(v,n)),4.2);
-    vec2 uv=reflected.xy/reflected.w;
-    vec2 offset=d*(.42+.32/(.32+v.y));
-    vec2 q=uv+offset*vec2(.54,.89);
-    vec3 sky=vec3(.54,.731,.825)*lightLevel;
-    vec3 ref=texture2D(tDiffuse,clamp(q,.002,.998)).rgb;
-    float bounds=min(min(q.x,q.y),min(1.-q.x,1.-q.y));
-    ref=mix(sky,ref,smoothstep(.0,.062,bounds));
-    vec3 water=mix(vec3(.015,.101,.143),vec3(.025,.204,.211),clamp(v.y+.11*sin(p.x*.43+p.y*.24+seconds),0.,1.));
-    vec2 hull=abs(p-vec2(0.,6.)) - vec2(4.4,9.18);
-    float rim=length(max(hull,vec2(0.)))-.88;
-    water*=mix(.29,1.,smoothstep(-.1,2.85,rim));
-    vec3 col=mix(water*lightLevel,ref,.097+.815*fres);
-    float glint=max(0.,dot(normalize(sunDirection),r));
-    col+=lightLevel*vec3(1.,.88,.69)*(5.75*pow(glint,330.)+.29*pow(glint,25.));
-    col+=vec3(.38,.59,.57)*smoothstep(.045,.111,length(d))*(1.-smoothstep(.0,.57,abs(rim+.08*sin(p.x*4.+p.y*8.+seconds))))*lightLevel;
-    col=mix(col,sky,smoothstep(43.,181.,dist)*.79);
-    gl_FragColor=vec4(col,1.);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
+   vec3 eye=cameraPosition-wp;
+   float dist=length(eye);
+   vec3 v=eye/max(.001,dist);
+   vec2 p=wp.xz;
+   float footprint=length(fwidth(p));
+   float hull=boxDistance(p-vec2(0.,6.),vec2(4.52,9.27))-.76;
+   float pontoon=min(boxDistance(p-berthA,vec2(2.92,2.61)),boxDistance(p-berthB,vec2(2.92,2.61)))-.23;
+   float edge=min(hull,pontoon);
+   float swash=field(p*1.66+vec2(.2,-.23)*seconds);
+   float crest=field(p*5.87-seconds*.233);
+   vec2 d=ripple(p,seconds,footprint)*waves;
+   d+=vec2(.027,.016)*cos(9.*edge-2.7*seconds+3.*swash)*exp(-abs(edge)*1.25);
+   vec3 n=normalize(vec3(-d.x,1.,-d.y));
+   vec3 r=mirrorRay(v,n);
+   float facing=clamp(dot(n,v),0.,1.);
+   float fresnel=waterFresnel(mix(facing,max(.0,v.y),.17),.984);
+   float sigma=.037+.083*smoothstep(.06,.45,footprint);
+   float visibility=.15+.85*smoothstep(-.16-sigma,.105+sigma,r.y)*smoothstep(-.05-sigma,.108+sigma,facing);
+   fresnel*=visibility;
+   vec2 uv=reflected.xy/max(.00001,reflected.w);
+   // Orient surface distortion in the camera frame. Suppress leakage across
+   // the waterline and filter adjacent rays in the existing reflection buffer.
+   vec3 rayShift=mat3(viewMatrix)*(r-vec3(-v.x,v.y,-v.z));
+   vec2 offset=vec2(rayShift.x,-rayShift.y)*vec2(.162,.28);
+   offset*=mix(.19,.97,smoothstep(0.,2.8,edge))*(1.-.53*smoothstep(.07,.4,footprint));
+   vec2 q=uv+offset;
+   float bounds=min(min(q.x,q.y),min(1.-q.x,1.-q.y));
+   float horizon=1.-smoothstep(.0,.54,max(.0,r.y));
+   vec3 sky=mix(vec3(.17,.42,.66),vec3(.74,.857,.932),horizon);
+   sky=mix(sky,mix(vec3(.18,.23,.392),vec3(1.05,.587,.322),horizon),dusk);
+   sky=mix(sky,vec3(.385,.51,.59),storm)*lightLevel;
+   vec2 safe=clamp(q,.004,.996);
+   vec3 ref=texture2D(tDiffuse,safe).rgb;
+   #ifndef MOBILE_HARBOUR
+   vec2 blur=vec2(.0012,.0024)*(.31+min(1.,footprint*2.1)+storm*.6);
+   ref=.54*ref+.23*(texture2D(tDiffuse,safe+blur).rgb+texture2D(tDiffuse,safe-blur).rgb);
+   #endif
+   ref=mix(sky,ref,smoothstep(.0,.053,bounds));
+   float tide=field(p*.078+seconds*.006)+.28*field(p*.41-.015*seconds);
+   vec3 water=mix(vec3(.005,.039,.061),vec3(.011,.144,.157),clamp(.14+tide*.46+facing*.29,0.,1.));
+   water*=mix(.24,1.,smoothstep(-.25,3.4,edge))*lightLevel;
+   float reflectance=clamp(.196+.91*fresnel+.085*(1.-facing),0.,.98);
+   vec3 col=mix(water,ref,reflectance);
+   float spec=clamp(dot(normalize(sunDirection),r),0.,1.);
+   float pulse=limitGlint(pow(spec,662.)*10.6+.43*pow(spec,31.));
+   col+=mix(vec3(1.,.91,.76),vec3(1.,.48,.17),dusk)*pulse*lightLevel*(1.-storm*.76);
+   float foam=1.-smoothstep(.014,.52,abs(edge+.36*(swash-.5)+.061*sin(seconds*2.3+3.*crest)));
+   foam*=smoothstep(.24,.83,crest*.66+swash*.55)*(1.-smoothstep(.073,.51,footprint));
+   col=mix(col,vec3(.72,.846,.81)*lightLevel,foam*.8);
+   col=mix(col,sky,smoothstep(63.,182.,dist)*.72);
+   gl_FragColor=vec4(col,1.);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
  }`,
 }
 function tide(root, s) {
   const small = typeof innerWidth !== 'undefined' && innerWidth < 940
   const sea = new Reflector(new T.PlaneGeometry(390, 390, 196, 196), {
-    textureWidth: small ? 384 : 800,
-    textureHeight: small ? 256 : 500,
+    textureWidth: small ? 512 : 1024,
+    textureHeight: small ? 320 : 640,
     multisample: 0,
     shader: ocean,
     clipBias: 0.001,
@@ -93,17 +161,34 @@ function tide(root, s) {
   sea.position.y = -0.415
   root.add(sea)
   const u = sea.material.uniforms
+  if (small) sea.material.defines = { ...sea.material.defines, MOBILE_HARBOUR: 1 }
+  u.berthA.value.set(s.berths[0].x, s.berths[0].z)
+  u.berthB.value.set(s.berths[1].x, s.berths[1].z)
   const render = sea.onBeforeRender
   let last = -1
+  const lastEye = new T.Vector3(),
+    lastView = new T.Quaternion()
   sea.onBeforeRender = function (renderer, scene, camera) {
     if (camera.position.y <= -0.416) return
-    if (small && s.time > last && s.time - last < 0.055) return
+    if (
+      small &&
+      s.time > last &&
+      s.time - last < 0.055 &&
+      lastEye.distanceToSquared(camera.position) < 0.0025 &&
+      lastView.angleTo(camera.quaternion) < 0.006
+    )
+      return
+    lastEye.copy(camera.position)
+    lastView.copy(camera.quaternion)
     last = s.time
     render.call(this, renderer, scene, camera)
   }
   return () => {
     u.seconds.value = s.time
-    u.waves.value = s.weather === 'rain' ? 1.76 : s.weather === 'dusk' ? 1.26 : 1
+    u.storm.value = Number(s.weather === 'rain')
+    u.dusk.value = Number(s.weather === 'dusk')
+    u.sunDirection.value.set(-15, u.dusk.value ? 11 : 32, -9).normalize()
+    u.waves.value = s.weather === 'rain' ? 1.54 : s.weather === 'dusk' ? 1.26 : 1
     u.lightLevel.value = s.weather === 'rain' ? 0.59 : s.weather === 'dusk' ? 0.51 : 1
   }
 }

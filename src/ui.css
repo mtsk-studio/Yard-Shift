@@ -301,6 +301,7 @@ footer,
   background: #10171ce8;
 }
 #map canvas {
+  display: block;
   width: 100%;
   height: 100%;
 }
@@ -326,8 +327,9 @@ footer,
   height: 14px;
 }
 #map.big {
-  width: min(470px, 78vw);
-  height: min(386px, 58vh);
+  width: min(470px, calc(100vw - 32px), 71vh);
+  height: auto;
+  aspect-ratio: 440 / 358;
   z-index: 3;
 }
 #marker {
@@ -469,6 +471,7 @@ footer,
   font-size: 14px;
   gap: 10px;
 }
+#displayInfo,
 #reset {
   width: 46px;
   padding: 0;
@@ -1315,6 +1318,7 @@ body.touch {
   padding: 0;
 }
 @media (max-width: 700px), (max-height: 540px) {
+  .touch #displayInfo,
   .touch #detail,
   .touch #reset {
     width: 35px;
@@ -2218,7 +2222,7 @@ dialog {
   .touch .cameras {
     gap: 8px;
   }
-  .touch .cameras :is(#camera, #detail, #reset) {
+  .touch .cameras :is(#camera, #displayInfo, #detail, #reset) {
     width: 42px;
     height: 38px;
     background: #10171def;
@@ -2274,4 +2278,227 @@ dialog {
   .touch #gauges .stat:nth-child(3) {
     display: none;
   }
+}
+
+@media (max-width: 620px) and (orientation: portrait) {
+  #map.big {
+    right: 50%;
+    transform: translateX(50%);
+    top: calc(var(--bar) + 140px);
+    width: min(92vw, 43vh);
+  }
+}
+/* Keep all eight hydraulic buttons available at once. A narrow phone uses
+   a three-column bank with the reach controls in a paired top row. */
+#touch.excavating .primaryBank button {width:calc(var(--btn) + 1px)}
+@media(max-width: 420px) {
+  #touch.excavating .primaryBank {
+    display:grid;
+    grid-template-columns:repeat(3,var(--btn));
+    grid-template-rows:repeat(3,var(--btn));
+    gap:5px;
+  }
+  #touch.excavating .primaryBank[hidden] {display:none}
+  #touch.excavating .primaryBank > div {grid-row:2 / span 2}
+  #touch.excavating .primaryBank > div:nth-child(3) {
+    grid-row:1;grid-column:1 / -1;grid-template-columns:1fr 1fr;
+  }
+  #touch.excavating .primaryBank button {width:100%;font-size:10px}
+  #touch.excavating .primaryBank > div:nth-child(3) button {flex-direction:row}
+  #touch.excavating .primaryBank > div:nth-child(3) svg {width:15px}
+}
+body.quietHud :is(#drill,#map,#marker,#gauges,#telemetry,#location,#reserve) {
+  display: none !important;
+}
+.quietHud .lower { justify-content:flex-end; }
+#displayInfo[aria-pressed='true'] { color:var(--yellow); border-color:#fac44377; }
+@media (max-width: 500px) and (orientation: portrait) {
+  .touch .cameras #camera { grid-column:auto; width:35px; }
+}
+@media (max-width: 366px) and (orientation: portrait) {
+  .touch .cameras { display:grid; grid-template-columns: repeat(2,35px); }
+  .touch .cameras #reset { display:flex; }
+}
+@media (orientation:landscape) and (max-height:540px) and (max-width:720px) {
+ .touch .cameras { gap:4px; }
+ .touch .cameras :is(#camera,#displayInfo,#detail,#reset) { width:34px; height:34px; }
+}
+body.incident :is(#drill,#notice,#marker,#map,#gauges,#telemetry,#keys,#touch) {
+  opacity:0;visibility:hidden;pointer-events:none
+}
+.jobToggle {
+  display: flex;
+  gap: 4px;
+  position: sticky;
+  top: 0;
+  background: #101519;
+  box-shadow: 0 -12px 0 #181d21;
+  padding: 4px;
+  border-radius: 12px;
+  z-index: 1;
+  margin-block: 12px;
+}
+.jobToggle button {
+  flex: 1;
+  min-height: 44px;
+  color: #dbe1e4;
+  font-size: 15px;
+  font-weight: 650;
+  border-radius: 9px;
+  background: transparent;
+  padding: 6px;
+}
+.jobToggle button b { margin-left: 4px; font: 600 12px var(--mono); }
+.jobToggle [aria-pressed="true"] {background: var(--yellow); color:#181d21}
+.reflection { border-left:3px solid var(--yellow); padding:6px 12px; line-height:1.55; }
+@media(max-width: 520px) {
+  .jobToggle button { font-size:clamp(11px,3.1vw,14px); padding:5px 1px; }
+  .jobToggle button b { display:block; margin:2px auto 0; font-size:11px; }
+}
+#jobList .option[hidden] {display:none}
+#jobList .option .eyebrow {flex-wrap:wrap;line-height:1.45}
+#alignment {
+  margin-top:9px;
+  color:var(--yellow);
+  font:500 12px/1.65 var(--mono);
+  white-space:pre-line;
+  font-variant-numeric:tabular-nums;
+}
+#alignment.ready {color:#58e3b9}
+.install #segments {margin-top:9px}
+.install #step {color:#eee}
+.install #keys {gap:clamp(8px,1.2vw,22px)}
+.install #keys .keyset {white-space:nowrap}
+@media(max-width:1360px){
+ .install #keys .keyset:nth-child(n+8) {display:none}
+}
+.install #hint {display:block}
+#transit {
+  position:absolute;
+  top:calc(var(--inset-top) + var(--bar) + 181px);
+  right:max(var(--inset-right),var(--pad));
+  padding:9px 13px;
+  background:#12191ef7;
+  color:#eee;
+  font:500 12px var(--mono);
+}
+#transit[aria-pressed=true]{color:var(--yellow);border-color:#ffbd2666}
+#map[hidden]+#transit {top:calc(var(--inset-top) + var(--bar) + 14px)}
+:is(.quietHud,.incident) #transit,.jobToggle[hidden] {display:none!important}
+.install #touch .primaryBank:not([hidden]) {
+  display:grid;
+  grid-template-columns:repeat(3,calc(var(--btn) + 3px));
+  grid-template-rows:repeat(3,var(--btn));
+}
+.install #touch .primaryBank > div:nth-child(-n+3) { grid-row:1/span 2 }
+.install #touch .primaryBank > div:nth-child(4) { grid-row:3; grid-column:1 }
+.install #touch .primaryBank > div:nth-child(5) { grid-row:3; grid-column:2/span 2 }
+.install #touch .primaryBank button {width:100%}
+.install #touch .primaryBank [data-key="KeyJ"] {border-color:#ffbd2699;flex-direction:row;gap:5px}
+.install #touch .primaryBank [data-key="KeyJ"] svg {display:none}
+@media(min-width:701px) and (max-width:900px) {
+ #transit {top:calc(var(--inset-top) + var(--bar) + 153px)}
+}
+@media(max-width:700px),(max-height:540px) {
+ #transit {top:calc(var(--inset-top) + var(--bar) + 112px);font-size:11px;padding:8px}
+ #alignment {font-size:10px;line-height:1.4;margin-top:5px}
+}
+@media(max-height:510px) {
+ .install #drill {padding:8px 10px}
+ .install #segments,.install #title,.install #drill .eyebrow {display:none}
+ .install #hint {font-size:11px}
+ .install #step {font-size:12px}
+ .install #transit {display:none}
+}
+@media(max-width:355px) {
+ .install #touch .primaryBank {--btn:clamp(36px,11.9vw,42px)}
+ .install #touch .primaryBank button {font-size:10px}
+}
+/* The project controls share their action and stroke with the physical station. */
+#liftTools,#liftAction {display:none}
+.install #liftTools {
+ display:grid;position:absolute;right:max(var(--pad),var(--inset-right));
+ top:calc(var(--bar) + var(--inset-top) + 228px);width:184px;gap:7px;
+}
+#liftTools>*,.install #liftAction {
+ background:#11191ff0;color:white;border:1px solid #ffffff29;border-radius:10px;
+ padding:10px 12px;box-shadow:0 4px 15px #101a2324;font:500 12px var(--mono);
+}
+#anemometer {color:#c9edf5; text-align:center}
+#liftTools #workView[aria-pressed=true] {color:var(--yellow);border-color:#ffbd2677}
+#liftTools #pitchMeter {display:flex;align-items:center;gap:10px;padding:10px}
+.indexDial{position:relative;border-radius:50%;height:40px;width:40px;border:2px solid #778389;flex:none}
+.indexDial:before{content:'';position:absolute;left:calc(50% - 1px);top:-4px;width:2px;height:43px;background:#7ddbb8}
+#bladeIndex{position:absolute;left:calc(50% - 3px);top:2px;width:6px;height:32px;background:var(--yellow);border-radius:50% 50% 80% 30%}
+#pitchMeter strong {color:var(--yellow)}
+#pitchMeter.indexed strong {color:#7ddbb8}
+#pitchMeter small {display:block;color:#cbd9df;margin-top:4px}
+.install #liftAction:not([hidden]) {
+ display:flex;position:absolute;top:calc(var(--inset-top) + var(--bar) + 22px);left:50%;
+ transform:translateX(-50%);padding:12px 18px;min-height:44px;touch-action:none;
+ color:#11191f;font:720 15px 'Inter Tight Variable',sans-serif;
+ background:linear-gradient(90deg,#6ee4bd var(--stroke),#ffbf31 var(--stroke));
+}
+.install #liftAction.pressed{box-shadow:0 0 0 3px #ffcf6691}
+.install #liftAction:not([hidden]) ~ #notice {top:calc(var(--inset-top) + var(--bar) + 75px)}
+.install #alignment {line-height:1.5;white-space:pre-line}
+.install #transit{width:184px}
+.install #map[hidden]~#liftTools{top:calc(var(--inset-top) + var(--bar) + 62px)}
+.install #map.big ~ #liftTools,.install #map.big~#transit,
+body:not(.install) #liftAction, .quietHud #liftTools,.incident #liftTools,.incident #liftAction {display:none!important}
+@media(max-width:900px){
+ .install #liftTools,.install #transit{width:149px}
+ .install #liftTools{top:calc(var(--inset-top) + var(--bar) + 200px)}
+ #liftTools #pitchMeter{padding:7px;gap:6px;font-size:11px}
+ #liftTools #anemometer {font-size:10px;padding:8px 4px}
+}
+@media(max-width:700px),(max-height:540px){
+ .install #liftTools,.install #transit{width:104px}
+ .install #liftTools{top:calc(var(--inset-top) + var(--bar) + 151px);gap:4px}
+ #liftTools #pitchMeter{font-size:10px;display:grid;text-align:center;justify-items:center}
+ #liftTools #workView{font-size:10px;padding:7px 2px}
+ .install #liftAction:not([hidden]){top:auto;bottom:calc(234px + env(safe-area-inset-bottom));left:var(--pad);font-size:13px;padding:9px 12px;transform:none}
+ .install #drill{padding:10px 12px}
+ .install #liftTools #pitchMeter{padding:6px;gap:4px}
+ .install #liftTools #workView[aria-pressed=true]{display:none}
+ .install #liftTools .indexDial{transform:scale(.8);margin:-3px}
+ .install #pitchHint{line-height:1.35}
+ .install #liftAction:not([hidden])~#notice{top:calc(var(--inset-top) + var(--bar) + 260px)}
+ .install #drill{width:min(226px,calc(100vw - 133px))}
+}
+@media(max-height:540px) and (orientation:landscape) {
+ .install #liftTools,.install #map[hidden]~#liftTools{top:calc(var(--bar) + var(--inset-top) + 8px);right:calc(var(--pad) + 115px)}
+ #liftTools .indexDial{display:none}
+ .install #liftTools>* {padding:5px 2px}
+ .install #liftAction:not([hidden]){bottom:auto;top:calc(var(--inset-top) + var(--bar) + 8px);left:calc(var(--pad) + 235px);transform:none;max-width:calc(100vw - 503px);padding:5px 10px}
+ .install:not(.touch) .cameras{display:grid;grid-template-columns:repeat(2,38px);gap:6px}
+ .install:not(.touch) .cameras button{width:38px;height:38px;min-width:0}
+ .install:not(.touch) .cameras button span,.install:not(.touch) .cameras button kbd{display:none}
+ .install #liftAction:not([hidden])~#notice{top:calc(var(--inset-top) + var(--bar) + 58px)}
+}
+@media(max-height:540px) and (max-width:665px) and (orientation:landscape){
+ .install #drill{width:182px}
+ .install #liftAction:not([hidden]){left:calc(var(--pad) + 188px);max-width:calc(100vw - 349px);font-size:11px;padding:5px}
+ .install #map:not(.big){display:none}
+ .install #liftTools{right:var(--pad)}
+}
+@media(max-height:690px) and (orientation:portrait){
+ .install #liftTools .indexDial,.install #segments{display:none}
+ .install #liftAction:not([hidden]){bottom:calc(222px + env(safe-area-inset-bottom))}
+ .install #title,.install #drill .eyebrow{display:none}
+ .install #liftTools #pitchMeter{gap:1px}
+}
+
+
+.install #liftTools #cabView[aria-pressed=true] {color:var(--yellow);border-color:#ffbd2677}
+.install #liftTools #workView[aria-pressed=true] {display:none}
+@media(max-width:700px),(max-height:540px){
+  .install #liftTools #cabView{padding:8px 2px;font-size:10px}
+  .install #liftTools #cabView[aria-pressed=true]+#workView{display:block}
+}
+@media(max-height:540px) and (orientation:landscape) {
+ .install #liftTools #cabView {padding:6px 2px}
+ .install #liftTools #pitchMeter{padding:4px 2px}
+ .install #liftTools #anemometer{padding:5px 2px}
+ .install #liftTools #pitchHint{display:none}
 }

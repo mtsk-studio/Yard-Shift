@@ -3,7 +3,6 @@
 import { fltContact, accessContact, workContact, upperContact } from './envelopes.js'
 export { fltContact }
 import { hitRack } from './consequences.js'
-import { attachment } from './heavy-kinematics.js'
 const { min, max, abs, sin, cos, hypot } = Math
 const clamp = (v, l, h) => min(h, max(l, v))
 function sat(p, w, d, o, yaw) {
@@ -154,26 +153,6 @@ function toWorld(s, point) {
   const [x, y, z] = point
   return { x: s.x + cos(s.yaw) * x + sin(s.yaw) * z, y, z: s.z + cos(s.yaw) * z - sin(s.yaw) * x }
 }
-function link(s, a, b, r, height = r) {
-  const h = hypot(a.x - b.x, a.z - b.z)
-  const count = Math.ceil(h / max(0.18, r))
-  for (let i = 0; i <= count; i++) {
-    const t = i / max(1, count)
-    if (
-      testShape(
-        s,
-        { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t },
-        r,
-        r,
-        0,
-        a.y + (b.y - a.y) * t - height / 2,
-        height,
-      )
-    )
-      return true
-  }
-  return false
-}
 export function plantContact(s) {
   const m = s.m,
     tool = s.tool
@@ -210,35 +189,19 @@ export function plantContact(s) {
     return section(span, -0.056, 0.46, 0.07, 0.054)
   }
   if (m.kind === 'excavator') {
-    const f = attachment(m, s)
-    const base = toWorld(s, [0, 1.92, 0])
-    const elbow = toWorld(s, [
-      -sin(s.slew) * -f.elbow[2] + cos(s.slew) * f.elbow[0],
-      f.elbow[1],
-      cos(s.slew) * f.elbow[2] - sin(s.slew) * f.elbow[0],
-    ])
+    // workContact already follows both arm segments and the bucket profile.
     const weight = toWorld(s, [sin(s.slew) * 1.85, 1.15, cos(s.slew) * 1.85])
-    if (
-      testShape(s, weight, m.width * 0.86, 1.32, s.yaw + s.slew, 0.89) ||
-      link(s, base, elbow, 0.54) ||
-      link(s, elbow, tool, 0.43)
-    )
-      return true
+    return testShape(s, weight, m.width * 0.86, 1.32, s.yaw + s.slew, 0.89)
   }
-  if (m.kind === 'excavator' || m.kind === 'loader') return false
-  const width =
-    m.kind === 'dozer'
-      ? m.width
-      : m.kind === 'excavator'
-        ? 1.12
-        : m.kind === 'roller'
-          ? m.width * 0.88
-          : m.width * 0.93
-  const yaw = s.yaw + (m.kind === 'excavator' ? s.slew : m.drive === 'articulated' ? s.steer * 0.76 : 0)
+  if (m.kind === 'loader') return false
+  const width = m.kind === 'dozer' ? m.width : m.width * (m.kind === 'roller' ? 0.88 : 0.93)
+  const yaw = s.yaw + (m.drive === 'articulated' ? s.steer * 0.76 : 0)
   return testShape(s, tool, width, m.kind === 'tipper' ? 0.3 : 0.54, yaw, max(0, tool.y - 0.04))
 }
+import { impact as soundImpact } from './impacts.js'
 export function recordHit(s, velocity, mass, part) {
   if (velocity < 0.18 || s.hitCooldown > 0) return
+  if (velocity > 0.5 && part !== 'Dropped load' && !s.fallStrike) soundImpact(s, 'metal', velocity, mass)
   const energy = (0.5 * mass * velocity * velocity) / 1000
   s.contacts++
   s.impactEnergy += energy

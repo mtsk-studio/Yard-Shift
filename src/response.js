@@ -57,7 +57,12 @@ export function slewingMass(s) {
 export function movingResistance(s, target, dt) {
   if (s.helper || !s.speed || s.braking || !target) return
   const b = behaviour[s.m.id]
-  const loss = (b?.roll || b?.drag || 0.014) * 9.81 * (1 + max(0, 1 - s.grip) * 1.34)
+  // Wet steel reduces traction but does not deform like granular ground.
+  // Applying the gravel sinkage penalty to a weighbridge stalled loaded pallet trucks.
+  // Tracks spread the machine weight over both shoes. Applying the full
+  // wheel sinkage penalty again after the wet-grip limit stalls the crawler.
+  const factor = s.surface === 'steel' ? 0.34 : s.m.drive === 'skid' ? 0.58 : 1.34
+  const loss = (b?.roll || b?.drag || 0.014) * 9.81 * (1 + max(0, 1 - s.grip) * factor)
   const a = 1 - min(1, abs(s.speed) / max(0.01, abs(target)))
   s.speed -= Math.sign(s.speed) * min(abs(s.speed), dt * loss * a)
 }

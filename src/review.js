@@ -4,9 +4,35 @@ const keys =
   'heading bank airPitch rotorPhase airPower rotorSpeed trimHull altitudeRate liftV tiltV shiftV reachV extendRate elbowRate slewV stickV curlV chuteRate extV slideV jack slack breakage crabAngle brakePressure joint liftGap leg elbow altitude share trim list heave crab inspected boxRoll boxPitch lineBroken time speed travel yaw x z turn steer acceleration spill spilled spillSite loadLean cargoYaw cargoLean pitch roll suspension impact tilt height sideShift forkSpacing reach lift stick curl extension slew boom slide rope tension loadRatio swing vibration highAmplitude parked braking lights pump lineV drumAngle rpm chuteYaw poured slump fill loaded unloading tipAngle pivotDistance tipDir phase stability usage contacts passes'.split(
     ' ',
   )
-const vectors = ['head', 'hook', 'source', 'tool', 'fork']
+const vectors = ['head', 'hook', 'source', 'goal', 'tool', 'fork']
 function sample(s) {
   const v = { rackReplay: s.racks.map((r) => [r.angle, r.age, r.crush]) }
+  if (s.job)
+    v.shift = {
+      round: s.job.round,
+      next: s.job.next,
+      delivered: s.job.delivered,
+      approach: s.job.approach,
+      unload: s.job.unload,
+    }
+  if (s.clay) {
+    const b = s.clay,
+      prior = s.motion?.at(-1)?.soil
+    v.soil = {
+      marked: b.marked,
+      binFrame: b.binFrame,
+      bin: prior?.binFrame === b.binFrame && prior?.delivered === b.delivered ? prior?.bin : b.bin?.slice(),
+      heights: prior?.version === b.version ? prior.heights : b.heights.slice(),
+      version: b.version,
+      delivered: b.delivered,
+      volume: b.volume,
+      removed: b.removed,
+      spilled: b.spilled,
+      credit: b.credit,
+      flights: b.flights.map((p) => ({ ...p })),
+      spots: b.spots.map((p) => ({ ...p })),
+    }
+  }
   for (const key of keys) v[key] = s[key]
   for (const key of vectors) if (s[key]) v[key] = { ...s[key] }
   return v
@@ -17,7 +43,7 @@ export function remember(s) {
   s.nextPose = s.time + 0.041
   const buffer = (s.motion ??= [])
   buffer.push(sample(s))
-  if (buffer.length > 193) buffer.shift()
+  if (buffer.length > (s.event ? 436 : 193)) buffer.shift()
 }
 // Reuse the single View loop while the original session is suspended.
 export function review(s, view, finish) {
@@ -39,8 +65,16 @@ export function review(s, view, finish) {
   range.max = last
   range.value = 0
   view.resetCamera()
+  const restore = ({ shift, soil, ...pose }) => {
+    Object.assign(s, pose)
+    if (shift) Object.assign(s.job, shift)
+    if (soil) {
+      Object.assign(s.clay, soil)
+      s.clay.changed = null
+    }
+  }
   const ended = () => {
-    Object.assign(s, final)
+    restore(final)
     el.remove()
     document.body.classList.remove('reviewing')
     view.draw(0)
@@ -69,7 +103,7 @@ export function review(s, view, finish) {
       play.textContent = running ? 'Pause' : position === last ? 'Replay' : 'Play'
       range.value = Math.round(position)
       const pose = frames[Math.round(position)]
-      Object.assign(s, pose)
+      restore(pose)
       read.textContent =
         (pose.time - frames[0].time).toFixed(1) +
         ' s · ' +

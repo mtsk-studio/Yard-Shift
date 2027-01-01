@@ -1,4 +1,5 @@
 import { wristPoints, wristDimensions } from './heavy-kinematics.js'
+import { bucketSoil } from './bucket-soil.js'
 import { crushedRock } from './aggregate.js'
 import { sides, half, black, charcoal, tire, steel, bright, gold, white } from './heavy-parts.js'
 import { add, at, arc, carbon, edge, bronze } from './plant-detail.js'
@@ -14,13 +15,15 @@ export function bucket(g, m, p, f) {
   const y = f.lip[1],
     z = f.lip[2],
     H = ex ? -y * 1.131 : large ? 0.935 : -y * 2.69
-  const d = Math.sign(z),
-    r = H * 0.312
+  const d = Math.sign(z)
+  // Leave the tooth tips proud of the heel plate. The tip coordinate z
+  // remains the cutting sensor on both excavators.
+  const plateZ = ex ? z * 0.825 : z
   const tool = joint(p, 'Bucket'),
     earth = joint(tool, 'Bucket fill', 0, y + (ex ? 0.087 : large ? 0.071 : 0.051), 0)
   const thick = ex ? 0.064 : large ? 0.053 : 0.034
   const profile = [
-    [y, z * 0.918],
+    [y, plateZ * 0.918],
     [y, z * 0.18],
     [y + 0.049 * H, -0.033 * d],
     [y + 0.182 * H, -0.153 * H * d],
@@ -36,9 +39,9 @@ export function bucket(g, m, p, f) {
   const cheek = [
     ...profile,
     [y + H, z * 0.084],
-    [y + 0.742 * H, z * (ex ? 0.47 : 0.273)],
-    [y + 0.276 * H, z * 0.782],
-    [y + 0.127 * H, z * 0.914],
+    [y + 0.742 * H, plateZ * (ex ? 0.47 : 0.273)],
+    [y + 0.276 * H, plateZ * 0.782],
+    [y + 0.127 * H, plateZ * 0.914],
   ]
   const lipHeight = y + H
   for (const i of sides) {
@@ -50,8 +53,8 @@ export function bucket(g, m, p, f) {
       x + i * thick * 0.5,
       0.016,
       [
-        [y + 0.027, z * 0.854],
-        [y + 0.096, z * 0.905],
+        [y + 0.027, plateZ * 0.854],
+        [y + 0.096, plateZ * 0.905],
         [y + H * 0.93, z * 0.092],
         [y + 0.796 * H, z * 0.034],
       ],
@@ -59,7 +62,7 @@ export function bucket(g, m, p, f) {
     )
     for (const u of [0.17, 0.38, 0.7]) {
       const a = y + H * (0.925 - 0.9 * u),
-        b = z * (0.062 + 0.836 * u)
+        b = plateZ * (0.062 + 0.836 * u)
       hex(tool, x + i * (thick * 0.5 + 0.016), a, b, thick * 0.41, steel)
     }
     pipe(tool, black, 0.016, x + i * (0.5 * thick), ...profile.slice(2))
@@ -80,7 +83,7 @@ export function bucket(g, m, p, f) {
       ),
       1,
     )
-    line(tool, edge, [x, y + 0.047, 0.151 * z], [x, y + 0.022, 0.79 * z], 0.014, 0.014, 1)
+    line(tool, edge, [x, y + 0.047, 0.151 * z], [x, y + 0.022, 0.79 * plateZ], 0.014, 0.014, 1)
   }
   panel(
     tool,
@@ -88,10 +91,10 @@ export function bucket(g, m, p, f) {
     0,
     W + 0.019,
     [
-      [y, 0.862 * z],
-      [y, 0.963 * z],
-      [y + 0.024, 0.937 * z],
-      [y + 0.063, 0.802 * z],
+      [y, 0.862 * plateZ],
+      [y, 0.963 * plateZ],
+      [y + 0.024, 0.937 * plateZ],
+      [y + 0.063, 0.802 * plateZ],
     ],
     1,
   )
@@ -99,6 +102,54 @@ export function bucket(g, m, p, f) {
   for (let k = 0; k < n; k++) {
     const x = ((k - (n - 1) * 0.5) * W * 0.916) / (n - 1),
       u = W / n
+    if (ex) {
+      // Cast adapter, pin and replaceable wear point. The centre tooth
+      // is paired with two narrower side cutters at the cheeks.
+      panel(
+        tool,
+        charcoal,
+        x,
+        0.58 * u,
+        [
+          [y + 0.002, z * 0.625],
+          [y + 0.002, z * 0.845],
+          [y + 0.058, z * 0.866],
+          [y + 0.103, z * 0.748],
+          [y + 0.081, z * 0.59],
+        ],
+        1,
+      )
+      panel(
+        tool,
+        edge,
+        x,
+        0.43 * u,
+        [
+          [y + 0.002, z * 0.803],
+          [y, z],
+          [y + 0.017, z],
+          [y + 0.076, z * 0.862],
+          [y + 0.082, z * 0.8],
+        ],
+        1,
+      )
+      panel(
+        tool,
+        bright,
+        x,
+        0.435 * u,
+        [
+          [y + 0.018, z * 0.991],
+          [y + 0.018, z],
+          [y + 0.045, z * 0.941],
+          [y + 0.044, z * 0.936],
+        ],
+        1,
+      )
+      box(tool, steel, x, y + 0.087, z * 0.754, 0.24 * u, 0.038, 0.062, [], 1)
+      pin(tool, x, y + 0.049, 0.814 * z, 0.028, 0.63 * u)
+      continue
+    }
     panel(
       tool,
       edge,
@@ -139,27 +190,31 @@ export function bucket(g, m, p, f) {
     if (!ex) pin(tool, x, 0, 0, H * 0.108, 0.241)
   }
   if (ex) pin(tool, 0, 0, 0, 0.112, 0.506)
-  panel(earth, 0x715840, 0, W * 0.901, [
-    [0, z * 0.316],
-    [H * 0.645, z * 0.318],
-    [H * 0.566, z * 0.454],
-    [H * 0.194, z * 0.641],
-    [0.018, z * 0.751],
-  ])
-  crushedRock(earth, 175, (random) => {
-    const v = random()
-    return [
-      (random() - 0.5) * W * 0.826,
-      H * (0.659 - 0.456 * v),
-      z * (v * 0.374 + 0.331),
-      H * (0.034 + 0.049 * random()),
-    ]
-  })
+  const surface = ex ? bucketSoil(earth, W, H, plateZ) : null
+  if (!ex) {
+    panel(earth, 0x715840, 0, W * 0.901, [
+      [0, z * 0.316],
+      [H * 0.645, z * 0.318],
+      [H * 0.566, z * 0.454],
+      [H * 0.194, z * 0.641],
+      [0.018, z * 0.751],
+    ])
+    crushedRock(earth, 175, (random) => {
+      const v = random()
+      return [
+        (random() - 0.5) * W * 0.826,
+        H * (0.659 - 0.456 * v),
+        z * (v * 0.374 + 0.331),
+        H * (0.034 + 0.049 * random()),
+      ]
+    })
+  }
   anim.push((s) => {
     tool.position.fromArray(f.end)
     tool.rotation.x = ex ? f.c : f.b
     earth.visible = !!s.loaded || s.fill > 0
-    earth.scale.y = Math.max(0.01, s.fill ?? 1)
+    if (surface) surface(s, f.c)
+    else earth.scale.y = Math.max(0.01, s.fill ?? 1)
   })
   return tool
 }

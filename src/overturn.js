@@ -1,6 +1,7 @@
 // Single support-edge rigid body. Distances from the local centre of the
 // chassis are signed along the outward normal. Handle small recoverable
 // weight transfers before committing an incident. Radians, kg, metres.
+import { impact } from './impacts.js'
 import sideSupport from './side-support.json' with { type: 'json' }
 import { testShape, recordHit } from './contact.js'
 const { hypot, abs, sin, cos, min, max, atan2, exp } = Math
@@ -96,7 +97,7 @@ export function rocking(s, dt, incident, loseLoad) {
   // Hill component remains after loss of steering input. Centripetal and
   // collision accelerations must decay instead of acting throughout a fall.
   const permanent = along + h * Math.tan(s.slope) * (x * cos(s.yaw) + z * sin(s.yaw))
-  if (!s.event) s.transient = s.edgeExcess - permanent
+  if (!s.event || s.transient === undefined) s.transient = s.edgeExcess - permanent
   else s.transient *= exp(-dt * (s.event.title === 'Side rollover' ? 3.9 : 6.8))
   const lever = (permanent + s.transient) * cos(t) + h * sin(t)
   const k2 = (q.roll * x) ** 2 + (q.pitch * z) ** 2
@@ -126,12 +127,17 @@ export function rocking(s, dt, incident, loseLoad) {
     incident(s, title, reason)
     s.rollout = { v: speed, yaw: turn, side: s.lateralSpeed || 0 }
     if (m.heel && s.loaded) {
-      s.speed = speed
-      s.liftV = lift
-      loseLoad(s, 'Pallet lost')
-      s.speed = s.liftV = 0
+      // Remain on the blades until the downhill force exceeds the available
+      // friction, or the loaded centre passes the edge of fork support.
+      const width = side
+        ? s.forkSpacing * 0.5 + 0.047 - abs(s.palletSide + s.loadBias)
+        : 0.537 - s.insertionError - s.palletSlide
+      const grip = atan2(b.mu * (1 - 0.29 * s.wetness), 1)
+      s.releaseAt = clamp(min(grip, atan2(max(0.01, width), 0.522)), 0.035, 0.58)
+      s.releaseLift = lift
     }
     s.restAngle = stop
+    s.rollCommitted = true
   }
   if (s.event) {
     if (s.tipAngle > t && !s.fallStrike && side) {
@@ -151,11 +157,24 @@ export function rocking(s, dt, incident, loseLoad) {
       }
     }
     const limit = s.restAngle || stop
+    if (m.heel && s.loaded && s.releaseAt != null && min(s.tipAngle, limit) >= s.releaseAt) {
+      s.speed = s.rollout?.v || 0
+      s.liftV = s.releaseLift * exp(-s.incidentTime * 7)
+      loseLoad(s, 'Pallet lost')
+      s.speed = s.liftV = 0
+    }
+    if (!s.restAngle && s.tipAngle >= limit) s.restAngle = limit
     if (s.tipAngle >= limit) {
-      if (s.tipVelocity > 0.22) s.impact = 0.95
+      // Tangential speed at contact follows the radius of gyration. Keep
+      // secondary bounces, but do not repeatedly hit the floor while at rest.
+      const speed = max(0, s.tipVelocity) * Math.sqrt(inertia)
+      if (speed > 0.27) {
+        impact(s, 'chassis', speed, s.profile.kg)
+        s.landTime ??= s.incidentTime
+      }
       s.tipAngle = limit
-      s.tipVelocity = -abs(s.tipVelocity) * clamp(b.restitution, 0.018, 0.15)
-      if (abs(s.tipVelocity) < 0.02) s.tipVelocity = 0
+      s.tipVelocity = speed < 0.38 ? 0 : -abs(s.tipVelocity) * clamp(b.restitution, 0.035, 0.14)
+      if (abs(s.tipVelocity) < 0.045) s.tipVelocity = 0
     }
   }
   s.liftGap = (side ? b.side * 2 : b.front + b.rear) * sin(s.tipAngle)
