@@ -381,13 +381,15 @@ export class View {
         look.y += this.el * 2.6 - 0.65
         c.up.set(-Math.sin(s.heading), 0, -Math.cos(s.heading))
         c.lookAt(look)
-        fov = 57 * Math.sqrt(this.zoom)
+        fov =
+          (s.platform ? Math.min(72, Math.max(11, (portrait ? 485 : 265) / s.rope)) : 57) *
+          Math.sqrt(this.zoom)
       }
     } else if ((air || ship) && cab) {
-      c.position.copy(air ? relative(-0.64, 1.278, -4.457) : marine(1.978, 5.28, -0.553))
+      c.position.copy(air ? relative(-0.427, 1.285, -4.316) : marine(1.978, 5.28, -0.553))
       look.copy(
         air
-          ? relative(-0.64 - 9 * Math.sin(this.az), -0.312 + this.el * 7, -4.65 - 9 * Math.cos(this.az))
+          ? relative(-0.427 - 9 * Math.sin(this.az), -0.661 + this.el * 7, -4.65 - 9 * Math.cos(this.az))
           : marine(1.97 - 9 * Math.sin(this.az), 3.18 + this.el * 7, -0.93 - 9 * Math.cos(this.az)),
       )
       c.lookAt(look)
@@ -595,8 +597,12 @@ export class View {
         distance = 24.9 * this.zoom * scale
       }
       if (m.rig === 'air') {
-        look.set(s.head.x, s.head.y * 0.55 + 2.58, s.head.z + 1.28)
-        distance = Math.max(33.6, 1.99 * s.head.y) * this.zoom * scale
+        look.set(
+          s.head.x,
+          s.platform ? (s.head.y + s.hook.y) * 0.5 + 0.32 : s.head.y * 0.55 + 2.58,
+          s.head.z + 1.28,
+        )
+        distance = Math.max(33.6, s.platform ? 1.89 * s.rope : 1.99 * s.head.y) * this.zoom * scale
         look.y += Math.min(1.58, Math.hypot(s.bank, s.airPitch) * 4.11)
         if (!this.orbit) yaw += s.heading
       }
@@ -815,7 +821,11 @@ export class View {
     updateRacks(s)
     const px = Math.round((s.m.rig === 'air' ? s.head.x : s.x) * 4) / 4,
       pz = Math.round((s.m.rig === 'air' ? s.head.z : s.z) * 4) / 4
-    sun.target.position.set(px, s.project ? (s.project.wind ? 63 : 43) : 0, s.project ? -12 : pz)
+    sun.target.position.set(
+      px,
+      s.project ? (s.project.wind ? 63 : 43) : s.platform ? Math.round((s.head.y + s.hook.y) * 2) / 4 : 0,
+      s.project ? -12 : pz,
+    )
     sun.position.set(px - 15, 32, pz - 9)
     const idleLift =
       s.project &&

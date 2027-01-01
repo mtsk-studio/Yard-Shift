@@ -180,6 +180,11 @@ export function createProps(s) {
       },
     }
   }
+  if (s.platform) {
+    landing.position.y = s.goal.y + 0.014
+    landing.scale.set(0.83, 0.55, 1)
+    landing.material.opacity = 0.29
+  }
   if (s.deck) landing.position.y = s.deck + 0.011
   if (s.hopper) {
     landing.position.y = 0.101
@@ -381,6 +386,7 @@ export function createProps(s) {
         s.loaded ? (m.pivot ? s.cargoLean : s.loadLean) : s.boxRoll || 0,
         'YXZ',
       )
+      if (s.moduleRotation) cargo.quaternion.copy(s.moduleRotation)
       if (s.crash) cargo.quaternion.copy(s.crash.skid.q)
       if (m.heel) {
         const pieces = s.crash?.parcels
@@ -536,8 +542,13 @@ export function createProps(s) {
         s.phase < 2
       pickup.position.x = s.source.x
       pickup.position.z = s.source.z
+      if (s.platform) {
+        pickup.position.y = s.source.y + 0.026
+        pickup.visible &&= !s.event
+      }
       landing.position.x = s.goal.x
-      landing.visible = (s.helper || !!s.job) && !s.job?.delivered && (!lane || s.phase === 2)
+      landing.visible =
+        !(s.platform && s.event) && (s.helper || !!s.job) && !s.job?.delivered && (!lane || s.phase === 2)
       contact.position.x = cargo.position.x
       contact.position.z = cargo.position.z
       contact.visible =

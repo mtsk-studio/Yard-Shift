@@ -1,3 +1,4 @@
+import { ridgeDrop, ridgeStep, padLanded } from './ridge-pad.js'
 import { impact as soundImpact } from './impacts.js'
 import { palletContact, rotatePallet, overEdge } from './pallet.js'
 // Local forward is -Z. Forces in N, mass in kg, distances in metres.
@@ -143,6 +144,7 @@ export function fallStep(s, dt) {
   const b = s.drop,
     p = s.source
   if (!b) return
+  if (s.platform && ridgeStep(s, dt)) return
   const inWater = s.m.rig === 'float' && !s.berths.some((q) => abs(q.x - p.x) < 3.1 && abs(q.z - p.z) < 2.84)
   const ground = inWater ? -3.4 : b.floor || 0
   if (inWater && p.y < -0.41) {
@@ -335,6 +337,7 @@ export function freeCrane(s, dt, k, bottom) {
       s.drop.y = s.vy
       s.drop.x = s.vx
       s.drop.z = s.vz
+      if (s.platform) ridgeDrop(s)
       s.lineBroken = true
       return
     }
@@ -342,7 +345,27 @@ export function freeCrane(s, dt, k, bottom) {
   if (k.KeyG && !s.wasG) {
     if (s.loaded) {
       s.source = { ...p, y: p.y - 1.9, yaw: s.cargoYaw }
-      if (p.y > bottom + 0.12 || hypot(s.vx, s.vz) > 0.68) {
+      if (s.platform && s.near && padLanded(s)) {
+        s.loaded = false
+        s.fill = 0
+        s.source.y = s.goal.y
+        s.finish()
+      } else if (s.platform && !s.near && padLanded(s)) {
+        s.loaded = false
+        s.fill = 0
+        s.phase = 0
+        s.warn('Delivery incomplete · Clear the marked gates first')
+      } else if (s.platform && (s.distance < 3 || p.y > bottom + 0.04 || hypot(s.vx, s.vz) > 0.35)) {
+        startDrop(
+          s,
+          0,
+          0,
+          'Unstable release',
+          'Check the skid runners, height and residual swing before detaching.',
+        )
+        Object.assign(s.drop, { x: s.vx, y: s.vy, z: s.vz })
+        ridgeDrop(s)
+      } else if (p.y > bottom + 0.12 || hypot(s.vx, s.vz) > 0.68) {
         startDrop(s, 0, 0, 'Load released', 'The load was released before resting on a supporting surface.')
         s.drop.floor = bottom - 1.9
         s.drop.y = s.vy

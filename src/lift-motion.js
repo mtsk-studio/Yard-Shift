@@ -26,8 +26,18 @@ export function fly(s, dt, axis, slow) {
   s.heading += dt * s.headingV
   const c = cos(s.heading),
     sn = sin(s.heading)
-  const cruise = s.helper ? 1.22 : 5.4 / (1 + 0.34 * u)
-  const ahead = s.helper ? profile.ram * (1 - 0.12 * (loaded ? mass / m.capacity : 0)) : 7.5 / (1 + 0.3 * u)
+  // Precision near the pickup and landing, cruise between the ridges.
+  const transit = s.platform ? bound((head.y - 15) / 9, 0, 1) : 0
+  const baseClimb = s.helper ? 1.75 : 3.2
+  // Shift selects fine cyclic response without cancelling existing momentum.
+  const trim =
+    s.platform && slow < 1 ? 0.09 + 0.09 * bound(hypot(head.x - s.goal.x, head.z - s.goal.z) - 1, 0, 1) : 1
+  const lateral = s.helper ? 1.22 : 5.4 / (1 + 0.34 * u)
+  const longitudinal = s.helper
+    ? profile.ram * (1 - 0.12 * (loaded ? mass / m.capacity : 0))
+    : 7.5 / (1 + 0.3 * u)
+  const cruise = trim * (lateral + transit * ((s.helper ? 5.2 : 8.3) / (1 + 0.25 * u) - lateral))
+  const ahead = trim * (longitudinal + transit * ((s.helper ? 7.4 : 12) / (1 + 0.31 * u) - longitudinal))
   const vx = strafe * cruise * c - forward * ahead * sn,
     vz = -strafe * cruise * sn - forward * ahead * c
   const length = max(1.5, hypot(head.x - hook.x, head.y - hook.y, head.z - hook.z))
@@ -52,8 +62,9 @@ export function fly(s, dt, axis, slow) {
   s.airPitch += s.pitchRate * dt
   const vertical = cos(s.airPitch) * cos(s.bank)
   const speed = hypot(fx, fz)
-  const targetSpeed = (climb * (s.helper ? 1.75 : 3.2)) / (1 + 0.46 * u)
-  s.hoverRef = bound(s.hoverRef + dt * targetSpeed, -9.6, 16)
+  const ceiling = s.platform ? 79 : 16
+  const targetSpeed = (climb * (baseClimb + transit * ((s.helper ? 2.8 : 3.7) - baseClimb))) / (1 + 0.46 * u)
+  s.hoverRef = bound(s.hoverRef + dt * targetSpeed, -9.6, ceiling)
   const aim = bound((s.hoverRef - s.altitude) * 1.36 + targetSpeed, -3.4, 3.5)
   const acceleration = bound((aim - s.altitudeRate) * 2.45, -3.25, 3.25)
   const maxThrust =
@@ -76,8 +87,8 @@ export function fly(s, dt, axis, slow) {
   s.rotorPhase += dt * s.rotorSpeed * 18.95
   s.altitudeRate +=
     dt * ((s.thrust * vertical - lift * g) / body - g - 0.016 * s.altitudeRate * abs(s.altitudeRate))
-  s.altitude = bound(s.altitude + dt * s.altitudeRate, -9.78, 16.28)
-  if ((s.altitude === -9.78 && s.altitudeRate < 0) || (s.altitude === 16.28 && s.altitudeRate > 0))
+  s.altitude = bound(s.altitude + dt * s.altitudeRate, -9.78, ceiling + 0.28)
+  if ((s.altitude === -9.78 && s.altitudeRate < 0) || (s.altitude === ceiling + 0.28 && s.altitudeRate > 0))
     s.altitudeRate = 0
   const x = -sin(s.bank),
     z = sin(s.airPitch) * cos(s.bank)
@@ -88,9 +99,10 @@ export function fly(s, dt, axis, slow) {
     if (clamped === a || clamped === b) s.warn('Flight area boundary')
     return [clamped, (clamped === a && v < 0) || (clamped === b && v > 0) ? 0 : v]
   }
-  ;[s.slide, s.slideV] = edge(s.slide, -s.slideV, -24, 24)
+  const reach = s.platform ? 148 : 24
+  ;[s.slide, s.slideV] = edge(s.slide, -s.slideV, -reach, reach)
   s.slideV = -s.slideV
-  ;[s.extension, s.extV] = edge(s.extension, s.extV, -12, 33)
+  ;[s.extension, s.extV] = edge(s.extension, s.extV, s.platform ? -148 : -12, s.platform ? 148 : 33)
 }
 export function seaMotion(s, dt) {
   const t = s.time,

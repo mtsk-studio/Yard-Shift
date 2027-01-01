@@ -1,4 +1,4 @@
-import { padStation, rigAngle } from './blade-grip.js'
+import { padStation, rigAngle, bladeSection } from './blade-grip.js'
 import { slingSet, liftEyes, windFlags } from './crane-rigging.js'
 import * as T from 'three'
 import { group, kit, ink, steel, black, chrome, light, orange, sides } from './kit.js'
@@ -357,26 +357,12 @@ function blade(parent, length) {
     uv = new Float32Array((N + 1) * M * 2),
     indices = []
   for (let i = 0; i <= N; i++) {
-    const t = i / N,
-      round = Math.min(1, Math.max(0, (t - 0.038) * 6.8))
-    const halfChord = 1.59 * (1 - round) + round * (0.06 + 2.22 * (1 - t) ** 0.62)
-    const twist = 0.25 * (1 - t) - 0.074
+    const t = i / N
     for (let j = 0; j < M; j++) {
-      const a = (2 * PI * j) / M,
-        u = cos(a),
-        v = sin(a)
-      const chord = halfChord * (u - 0.27 * round)
-      const thick =
-        1.59 * v * (1 - round) + round * halfChord * (0.18 * (1 - 0.46 * u) * v + 0.071 * (1 - u * u))
+      const a = (2 * PI * j) / M
+      const [y, z] = bladeSection(t, cos(a), sin(a))
       const q = i * M + j
-      verts.set(
-        [
-          length * t,
-          chord * cos(twist) - thick * sin(twist) + 0.74 * t * t,
-          thick * cos(twist) + chord * sin(twist) + 1.52 * t * t * t,
-        ],
-        3 * q,
-      )
+      verts.set([length * t, y, z], 3 * q)
       uv.set([t, j / M], 2 * q)
       const stripe = (i >= 74 && i <= 76) || i >= 81
       rgb.set(stripe ? [0.81, 0.038, 0.018] : [0.87, 0.899, 0.877], 3 * q)

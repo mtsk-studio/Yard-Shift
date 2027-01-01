@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { poleLocations } from './project-clearance.js'
 import { group, sides, steel, chrome, black, ink, orange } from './kit.js'
 const { PI, sin, cos, max, min, hypot } = Math
 const brass = 0xfdb428,
@@ -188,22 +189,15 @@ export function windFlags(k, root, s) {
   const p = s.project,
     flags = []
   const stripe = new T.CylinderGeometry(0.85, 1, 0.73, 12, 1, true).rotateZ(-PI / 2)
-  const locations = p.wind
-    ? [
-        [13, 8, 12],
-        [-24, 8, 11],
-        [53, 7, -30],
-      ]
-    : [
-        [7, 74, -23.5],
-        [31, 73.3, -1],
-        [-10, 7, -24],
-      ]
+  const locations = poleLocations(p.wind)
+  const masts = []
   for (const [x, y, z] of locations) {
     const foot = y > 70 ? 68.4 : 0
-    k.cyl(root, chrome, x, (foot + y) / 2, z, 0.077, y - foot)
-    k.cyl(root, orange, x, y + 0.12, z, 0.128, 0.21)
-    const sock = group(root, 'Wind direction indicator', x, y - 0.18, z)
+    const mast = group(root, 'Windsock mast', x, foot, z)
+    masts.push(mast)
+    k.cyl(mast, chrome, 0, (y - foot) / 2, 0, 0.077, y - foot)
+    k.cyl(mast, orange, 0, y - foot + 0.12, 0, 0.128, 0.21)
+    const sock = group(mast, 'Wind direction indicator', 0, y - foot - 0.18, 0)
     for (let i = 0; i < 5; i++) {
       const radius = 0.44 * 0.85 ** i
       k.box(sock, i % 2 ? 0xeae7db : 0xea481c, 0.73 * i + 0.365, 0, 0, 1, radius, radius, 0, 0, 0, stripe)
@@ -215,6 +209,8 @@ export function windFlags(k, root, s) {
       heading = Math.atan2(-s.wind.z, s.wind.x)
     for (let i = 0; i < flags.length; i++) {
       const wag = sin(s.time * (2 + speed * 0.6) + i)
+      const fallen = p.failed?.bent?.[locations[i][0]]
+      if (fallen != null) masts[i].rotation.x = 1.53 * (1 - Math.exp(-6 * (s.incidentTime - fallen)))
       flags[i].rotation.set(
         0,
         heading + 0.036 * wag,

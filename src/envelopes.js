@@ -1,4 +1,5 @@
 // Contact geometry shares the articulation points used for rendering.
+import { alpineContact } from './alpine-ground.js'
 import { attachment, turn, pitch, wristPoints } from './heavy-kinematics.js'
 import { accessPose, padPosition, padMount } from './access.js'
 import { testShape } from './contact.js'
@@ -313,18 +314,38 @@ export function upperContact(s, head) {
     q = s.physical,
     y = s.slew
   if (m.rig === 'air') {
+    if (alpineContact(s, head)) return true
     const theta = s.heading || 0,
       dx = sin(theta),
       dz = cos(theta)
-    const at = (y, z) => ({ x: head.x + z * dx, y: head.y + y, z: head.z + z * dz })
-    const rotor = at(3.48, 0)
+    const at = (y, z, x = 0) => {
+      const u = x * cos(s.bank) - y * sin(s.bank),
+        h = x * sin(s.bank) + y * cos(s.bank),
+        v = h * sin(s.airPitch) + z * cos(s.airPitch)
+      return {
+        x: head.x + u * dz + v * dx,
+        y: head.y + h * cos(s.airPitch) - z * sin(s.airPitch),
+        z: head.z + v * dz - u * dx,
+      }
+    }
+    const rotor = at(3.38, 0)
+    // Intersect the tilted swept plane at the obstacle, including upward
+    // coning towards the tips. A high blade clears a mast on the high side.
+    const nx = -sin(s.bank) * dz + cos(s.bank) * sin(s.airPitch) * dx
+    const nz = sin(s.bank) * dx + cos(s.bank) * sin(s.airPitch) * dz
+    const ny = cos(s.bank) * cos(s.airPitch)
     for (const o of s.solids) {
-      const a = max(0, abs(o.x - rotor.x) - o.w / 2),
-        b = max(0, abs(o.z - rotor.z) - o.d / 2)
+      if (o.h < rotor.y - 5.2 || (o.bottom || 0) > rotor.y + 5.4) continue
+      const x = o.x - rotor.x,
+        z = o.z - rotor.z
+      const a = max(0, abs(x) - o.w / 2),
+        b = max(0, abs(z) - o.d / 2)
+      if (a * a + b * b > 121) continue
+      const high = rotor.y - (nx * x + nz * z) / ny
+      const span = ((abs(nx) * o.w + abs(nz) * o.d) * 0.5) / ny
       if (
-        hypot(a, b) > 11 ||
-        o.h < rotor.y - 0.34 - 11 * hypot(s.bank, s.airPitch) ||
-        (o.bottom || 0) > rotor.y + 0.44 + 11 * hypot(s.bank, s.airPitch)
+        o.h < high - span - 0.105 + max(0, hypot(a, b) - 1.34) * 0.033 ||
+        (o.bottom || 0) > high + span + 0.49
       )
         continue
       s.contact = { part: 'Rotor disc', object: o, p: rotor }
@@ -332,8 +353,11 @@ export function upperContact(s, head) {
     }
     return (
       shape(s, at(0.96, -1.99), 3.21, 9.1, 3.67, theta, 'Fuselage') ||
-      shape(s, at(-0.92, 1.19), 5.858, 1.32, 1.95, theta, 'Landing gear') ||
-      shape(s, at(3.45, 13.5), 1.79, 3.99, 4.09, theta, 'Tail rotor') ||
+      shape(s, at(-1.46, -4.9), 0.63, 0.67, 0.68, theta, 'Nose wheel') ||
+      shape(s, at(-0.76, 1.04, -2.61), 0.6, 1.03, 2.3, theta, 'Landing gear') ||
+      shape(s, at(-0.76, 1.04, 2.61), 0.6, 1.03, 2.3, theta, 'Landing gear') ||
+      shape(s, at(2.1, 11.56), 4.66, 0.92, 0.28, theta, 'Tailplane') ||
+      shape(s, at(3.45, 13.5, 0.846), 0.57, 3.99, 4.09, theta, 'Tail rotor') ||
       segment(s, at(1.27, 2.45), at(1.94, 13.58), 1.03, 1.04, 'Tail boom')
     )
   }

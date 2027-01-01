@@ -83,7 +83,7 @@ export function alignment(s, touch) {
     const settling = !showAngle && !showRadius && distance > (w ? 0.27 : 0.21)
     const steering = showAngle || showRadius
     const canLower = t === 1 || w || p.inGuide
-    const adjusted = working ? Math.max(0, 74 - p.load.y) : h
+    const adjusted = working ? Math.max(0, p.travelHeight - p.load.y) : h
     const lift = abs(adjusted) > (t === 1 ? 0.1 : 0.16) && !p.turnFirst
     const floating = t === 3 && p.inGuide && p.vertical
     action = skew
@@ -123,7 +123,7 @@ export function alignment(s, touch) {
     data += '\n' + trial + ' ' + fmt(distance) + ' m · ' + fmt(speed) + ' m/s'
   } else if (t === 2) {
     action = p.grip?.strength < 1 ? 'Uneven grip · Lower and regrip' : 'Hold ' + up + ' to lift clear'
-    data = 'Raise ' + fmt((w ? 12 : 74) - p.load.y, 1) + ' m · ' + pct(s.usage) + ' load'
+    data = 'Raise ' + fmt(p.travelHeight - p.load.y, 1) + ' m · ' + pct(s.usage) + ' load'
   } else if (t === 4) {
     action = touch ? op[1] + ' · Tap or hold' : 'Hold ' + actionKey + ' · ' + op[1]
     progress = p.seat < 1 ? p.seat : p.lock

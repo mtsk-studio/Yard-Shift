@@ -1,6 +1,6 @@
 import { playImpact } from './impacts.js'
 import { quota } from './soil.js'
-import { checkpoint, gateHint } from './jobs.js'
+import { airVector, checkpoint, gateHint } from './jobs.js'
 import { pads } from './mechanics.js'
 import { accessHint, accessControls } from './access.js'
 import { mixerHint } from './mix.js'
@@ -130,6 +130,28 @@ export function hint(s, touch) {
     key = (v, t) => (touch ? t : v)
   const gate = checkpoint(s)
   if (gate) return gateHint(s, gate, touch)
+  if (s.platform && s.loaded && s.phase > 1) {
+    const dy = s.hook.y - s.goal.y - 1.9
+    if (!s.near) {
+      if (s.distance < 3 && dy < 0.24) return 'Hoist clear of the rails before adjusting.'
+      if (s.distance < 0.42 && Math.abs(Math.sin(s.cargoYaw)) > 0.095)
+        return 'Yaw back to align both runners with the yellow rails.'
+      return (
+        airVector(s, s.goal) +
+        (s.distance < 2 ? ' · ' + key('Shift', 'Creep') + ' for fine control' : ' · Rails ' + s.goal.y + ' m')
+      )
+    }
+    if (dy > 0.002) return 'Lower ' + dy.toFixed(2) + ' m · Keep both runners over the rails.'
+    if (
+      !s.settled ||
+      Math.hypot(s.vx, s.vz) > 0.18 ||
+      Math.abs(s.lineV) > 0.17 ||
+      Math.abs(s.vy) >= 0.16 ||
+      Math.abs(s.cargoRate) >= 0.09
+    )
+      return 'Hold until the sling settles.'
+    return 'Both runners seated · ' + key('G', 'Rig') + ' to release.'
+  }
   if (m.access) return accessHint(s, touch)
   if (s.clay) {
     const b = s.clay,
@@ -235,7 +257,7 @@ export function hint(s, touch) {
       return 'Balance hoist B with ' + key('U / I', 'Aux → B up / down') + '.'
     if (p === 0 && !s.near) return 'Move the hook back above the load.'
     if (p === 0 || p === 3)
-      return s.hook.y > craneHeight + (s.loaded ? s.deck : 0) + 0.08
+      return s.hook.y > craneHeight + (s.loaded ? s.deck : s.source.y) + 0.08
         ? 'Hold ' + key('Q', 'Lower') + ' to lower to the rigging.'
         : !s.settled || Math.abs(s.lineV) > 0.25
           ? 'Release the controls and let it settle.'
@@ -325,38 +347,43 @@ export function hint(s, touch) {
 export function mapDraw(c, s, big) {
   const w = 440,
     h = 358,
-    scale = big
-      ? s.job
-        ? s.job.park
-          ? 4.23
-          : s.job.type === 'air'
-            ? 7.2
-            : 9.3
-        : s.m.heel
-          ? 7
-          : 4.25
-      : s.m.pivot
-        ? 11
-        : s.m.heel
-          ? 13
-          : 8.3
+    chart = s.platform?.chart,
+    scale =
+      big && chart
+        ? chart.scale
+        : big
+          ? s.job
+            ? s.job.park
+              ? 4.23
+              : s.job.type === 'air'
+                ? 7.2
+                : 9.3
+            : s.m.heel
+              ? 7
+              : 4.25
+          : s.m.pivot
+            ? 11
+            : s.m.heel
+              ? 13
+              : 8.3
   c.setTransform(1, 0, 0, 1, 0, 0)
   c.clearRect(0, 0, w, h)
   c.translate(w / 2, h / 2)
   c.scale(scale, scale)
   const air = s.job?.type === 'air'
   c.translate(
-    big ? 0 : air ? -s.head.x : -s.x,
-    big ? (air ? 11 : 0) : air ? -s.head.z : -s.z + (s.m.pivot ? 4.5 : 3),
+    big ? -(chart?.x || 0) : air ? -s.head.x : -s.x,
+    big ? (chart ? -chart.z : air ? 11 : 0) : air ? -s.head.z : -s.z + (s.m.pivot ? 4.5 : 3),
   )
   c.lineWidth = 1 / scale
   c.strokeStyle = '#ffffff15'
   c.beginPath()
-  for (let i = -80; i <= 80; i += 2) {
-    c.moveTo(i, -80)
-    c.lineTo(i, 80)
-    c.moveTo(-80, i)
-    c.lineTo(80, i)
+  const span = chart ? 170 : 80
+  for (let i = -span; i <= span; i += chart && big ? 10 : 2) {
+    c.moveTo(i, -span)
+    c.lineTo(i, span)
+    c.moveTo(-span, i)
+    c.lineTo(span, i)
   }
   c.stroke()
   const { bounds: b } = s.world,

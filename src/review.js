@@ -8,6 +8,7 @@ const vectors = ['head', 'hook', 'source', 'goal', 'tool', 'fork']
 function sample(s) {
   const v = {
     crash: s.crash,
+    moduleRotation: s.moduleRotation && { ...s.moduleRotation },
     trafficPose: s.traffic
       ? { x: s.traffic.x, z: s.traffic.z, speed: s.traffic.speed, travel: s.traffic.travel }
       : null,

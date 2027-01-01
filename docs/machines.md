@@ -162,6 +162,10 @@ Use **E / Q** to hoist or lower and **G** to attach or release. Watch the slack 
 | C | Cycle through the pilot seat, overhead view, hook and external view |
 | 1 / 2 / 3 | Inspect the airframe, cockpit and downward-facing sling camera |
 
+**Mountain routes** · Start with [Ridge approach](https://mtsk-studio.github.io/Yard-Shift/#skyhook/12) for a 98 m flight with three gates. [Mountain relay](https://mtsk-studio.github.io/Yard-Shift/#skyhook/21) runs 470 m through eight gates. The gate heights apply to the hook. Use the cockpit display to track the next gate and the map to plan turns.
+
+**Landing at B** · Press **3** to look down the sling. Let the swing settle, align both runners with the yellow rails and lower with **Q**. Check both ends before pressing **G**. With **Helper off**, a crossmember can catch a rail while the rest of the load tips off.
+
 Compare climb rate, rotor speed, power demand and line tension with different loads. The flight controls and aircraft limits are fictional.
 
 ### Tide FC 75 · Harbour

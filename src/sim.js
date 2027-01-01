@@ -13,6 +13,8 @@ import {
   supportMonitor,
 } from './worksites.js'
 import { initAccess, operateAccess, accessPose } from './access.js'
+import { skidFloor, cableContact } from './alpine-ground.js'
+import { padFit, padLanded, railHeight } from './ridge-pad.js'
 import { prepareIncidents, racksStep, freePallet, fallStep, freeCrane } from './consequences.js'
 import { behaviour, slewingMass, movingResistance, loadMotion, platformForces } from './response.js'
 import { fly } from './lift-motion.js'
@@ -991,7 +993,7 @@ export class Session {
     const active = this.braking || stabilising ? 0 : this.flow
     const inertia =
       (this.helper ? 1 : 1 + (this.physical.trolley / this.profile.kg) * 0.9 + this.physical.delay * 0.27) +
-      weight * (m.kind === 'boom' ? 0.23 : 0.14) * (this.extension / m.maxExt) ** 2
+      weight * (m.kind === 'boom' ? 0.23 : 0.14) * (m.rig === 'air' ? 1 : (this.extension / m.maxExt) ** 2)
     const rotating = this.helper ? inertia : inertia * slewingMass(this)
     const previousHead = this.head,
       previousLength = this.rope
@@ -1003,7 +1005,13 @@ export class Session {
       ))
     const old = { slew: this.slew, boom: this.boom, extension: this.extension, slide: this.slide }
     if (m.rig === 'air') {
-      Object.assign(old, { altitude: this.altitude, heading: this.heading, hoverRef: this.hoverRef })
+      Object.assign(old, {
+        altitude: this.altitude,
+        heading: this.heading,
+        hoverRef: this.hoverRef,
+        bank: this.bank,
+        airPitch: this.airPitch,
+      })
       fly(this, dt, axis, slow)
     } else {
       if (gantry)
@@ -1065,13 +1073,15 @@ export class Session {
       head = this.head
       recordHit(
         this,
-        Math.hypot(this.slewV * radius(head), this.extV, this.boomV * this.extension, this.slideV),
+        m.rig === 'air'
+          ? Math.hypot(this.extV, this.slideV, this.altitudeRate, 11 * this.headingV)
+          : Math.hypot(this.slewV * radius(head), this.extV, this.boomV * this.extension, this.slideV),
         this.physical.trolley,
         this.contact?.part || 'Boom',
       )
       this.extV = this.slewV = this.boomV = this.slideV = 0
       if (m.rig === 'air') {
-        this.altitudeRate = this.headingV = 0
+        this.bankRate = this.pitchRate = this.altitudeRate = this.headingV = 0
         this.hoverRef = this.altitude
         this.warn((this.contact?.part || 'Aircraft') + ' contact · Reverse movement')
         if (!this.helper && /rotor/i.test(this.contact?.part || '')) {
@@ -1125,13 +1135,22 @@ export class Session {
       m.rig === 'float' &&
       !this.berths.some((q) => abs(q.x - this.hook.x) < 3.1 && abs(q.z - this.hook.z) < 2.84)
     const trimClearance = m.rig === 'tandem' && this.loaded ? (Math.abs(this.trim) * 3.97) / 5.62 : 0
-    const bottom = this.loaded
-      ? craneHeight + trimClearance + (nearDeck ? this.deck : overWater ? (this.helper ? 0.22 : -0.51) : 0)
-      : dist(this.hook, this.source) < 1 && this.hook.y >= craneHeight + this.source.y - 0.005
-        ? craneHeight + this.source.y
-        : nearDeck
-          ? this.deck + 0.21
-          : 0.25
+    const rail = railHeight(this)
+    const bottom =
+      rail ||
+      (this.platform
+        ? !this.loaded && dist(this.hook, this.source) < 1 && this.hook.y >= this.source.y + 1.895
+          ? this.source.y + 1.9
+          : skidFloor(this, this.hook) + (this.loaded ? 1.9 : 0.25)
+        : this.loaded
+          ? craneHeight +
+            trimClearance +
+            (nearDeck ? this.deck : overWater ? (this.helper ? 0.22 : -0.51) : 0)
+          : dist(this.hook, this.source) < 1 && this.hook.y >= craneHeight + this.source.y - 0.005
+            ? craneHeight + this.source.y
+            : nearDeck
+              ? this.deck + 0.21
+              : 0.25)
     const lock =
       this.loaded &&
       hoist > 0 &&
@@ -1186,7 +1205,37 @@ export class Session {
       this.vx = this.vz = 0
       this.warn('Hook against load · Raise clear')
     }
+    if (rail && this.hook.y <= bottom + 0.0001) {
+      this.vy = max(0, this.vy)
+      this.vx *= Math.exp(-dt * 12)
+      this.vz *= Math.exp(-dt * 12)
+      this.cargoRate *= Math.exp(-dt * 8)
+    }
     liftingContact(this, previousHook, bottom)
+    if (m.rig === 'air') {
+      const snag = cableContact(this, head, this.hook)
+      if (snag) {
+        Object.assign(this, old)
+        this.head = previousHead
+        this.hook = previousHook
+        this.rope = previousLength
+        this.vx =
+          this.vz =
+          this.vy =
+          this.slideV =
+          this.extV =
+          this.altitudeRate =
+          this.lineV =
+          this.bankRate =
+          this.pitchRate =
+          this.headingV =
+            0
+        this.hoverRef = this.altitude
+        if (this.helper) this.warn('Sling clearance · ' + snag + ' · Climb or hoist', true)
+        else incident(this, 'Sling strike', 'The line or cargo caught the ' + snag.toLowerCase() + '.')
+        return
+      }
+    }
     if (overWater && this.loaded && this.hook.y < 1.56 && !this.helper) {
       incident(
         this,
@@ -1204,6 +1253,7 @@ export class Session {
     }
     const p = this.hook
     this.near = (!this.loaded || cleared(this)) && this.distance < (this.loaded ? this.radius : 0.46)
+    if (this.platform && this.loaded) this.near = cleared(this) && padFit(this)
     this.settled =
       Math.hypot(this.vx, this.vz) < 0.27 && (this.swing < 3.2 || (payingOut && this.tension < 0.32))
     if (this.m.rig === 'tandem' && abs(this.trim) > 0.19) this.settled = false
@@ -1217,13 +1267,18 @@ export class Session {
       if (!this.near) this.warn('Centre the hook over the marker')
       else if (!this.loaded && dist(head, this.source) > 0.29)
         this.warn('Side pull · Centre the boom head first')
-      else if (abs(p.y - craneHeight - (this.loaded ? this.deck : 0)) > 0.09)
+      else if (this.platform && this.loaded && !padLanded(this))
+        this.warn('Seat both runners on the rails and let the sling settle')
+      else if (
+        abs(p.y - craneHeight - (this.loaded ? (this.platform ? this.goal.y : this.deck) : this.source.y)) >
+        0.09
+      )
         this.warn('Lower the hook to the rigging')
       else if (!this.settled || abs(this.lineV) > 0.25) this.warn('Let the hoist and load settle')
       else if (this.loaded) {
         this.loaded = false
         this.fill = this.loadRatio = 0
-        this.source = { ...p, y: this.deck, yaw: this.cargoYaw }
+        this.source = { ...p, y: this.platform ? this.goal.y : this.deck, yaw: this.cargoYaw }
         this.finish()
       } else {
         this.loaded = true

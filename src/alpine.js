@@ -2,41 +2,8 @@ import * as T from 'three'
 import { stoneBatch, beam, tube, panel, label, lantern } from './formed.js'
 import { group, ink, steel, light, chrome, gold, black, sides } from './kit.js'
 const { cos, sin, PI, floor, abs, hypot, min, max } = Math
-export const seedRandom = (seed) => () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-const hash = (x, y) => {
-  let s = Math.imul(x, 1597334677) ^ Math.imul(y, 3812015801)
-  s = Math.imul(s ^ (s >>> 15), 2246822519)
-  return ((s ^ (s >>> 13)) >>> 0) / 4294967296
-}
-function noise(x, z) {
-  const i = floor(x),
-    j = floor(z)
-  let a = x - i,
-    b = z - j
-  a *= a * (3 - 2 * a)
-  b *= b * (3 - 2 * b)
-  return (
-    (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) +
-    (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b
-  )
-}
-const ramp = (x, a, b) => min(1, max(0, (x - a) / (b - a)))
-export function mountain(x, z) {
-  const d = hypot(x, z + 9)
-  const u = x + noise(x * 0.019, z * 0.025) * 17,
-    v = z + noise(x * 0.017 + 7, z * 0.027) * 14
-  let ridge = 0,
-    a = 0.57,
-    f = 0.016
-  for (let i = 0; i < 6; i++) {
-    const n = 1 - abs(2 * noise(u * f + i, v * f * 0.8) - 1)
-    ridge += a * n * n
-    f *= 2.12
-    a *= 0.49
-  }
-  const range = 1 + 0.21 * cos(Math.atan2(z + 9, x) * 5.2) + 0.09 * sin(x * 0.088 + z * 0.072)
-  return -0.095 + ramp(d, 46, 69) * (0.35 + ridge * 6) + ramp(d, 66, 144) * (14 + ridge * 40) * range
-}
+import { noise, ramp, hash, mountain, forestLayout, seedRandom, clearPad } from './alpine-ground.js'
+export { mountain, seedRandom }
 function tile(size, paint) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
@@ -124,7 +91,11 @@ export function canopy(seed) {
     stroke(256, 74, 256, 2, 3, '#4a6939')
   })
 }
-function forest(g, rand) {
+function forest(g, rand, s) {
+  const trees = [[], [], []]
+  forestLayout(rand, (j, n, x, y, z, h, angle, hue, sat, v) => {
+    if (!clearPad(s, x, z)) trees[j].push({ x, y, z, h, angle, hue, sat, v })
+  })
   const canopyGeo = new T.BufferGeometry(),
     positions = [],
     uv = [],
@@ -162,29 +133,13 @@ function forest(g, rand) {
     )
     const mat = new T.Object3D()
     let n = 0
-    for (let i = 0; i < 2400 && n < 780; i++) {
-      const a = rand() * PI * 2,
-        d = 48 + rand() * 81,
-        x = d * cos(a),
-        z = -9 + d * sin(a)
-      const y = mountain(x, z)
-      if (
-        y > 17 ||
-        abs(mountain(x + 1, z) - y) > 0.98 ||
-        abs(mountain(x, z + 1) - y) > 0.98 ||
-        noise(x * 0.069, z * 0.069) < 0.373
-      )
-        continue
-      const h = (3.1 + rand() * 8.3) * (1 - 0.48 * ramp(y, 13, 26))
+    for (const { x, y, z, h, angle, hue, sat, v } of trees[j]) {
       mat.position.set(x, y - 0.505, z)
-      mat.rotation.y = a + rand() * 2
+      mat.rotation.y = angle
       mat.scale.set(h, h, h)
       mat.updateMatrix()
       pine.setMatrixAt(n, mat.matrix)
-      pine.setColorAt(
-        n,
-        new T.Color().setHSL(0.23 + rand() * 0.078, 0.27 + rand() * 0.112, 0.782 + rand() * 0.181),
-      )
+      pine.setColorAt(n, new T.Color().setHSL(hue, sat, v))
       n++
     }
     pine.count = n
@@ -266,11 +221,74 @@ function apron(g, k, rand) {
     k.cyl(g, 0x84debe, x, 0.052, z, 0.076, 0.042)
   }
 }
+// The narrow bearing strips are the only full-length support. Keep the
+// sightline down the middle open for the sling camera.
+function trestle(g, k, s) {
+  const p = group(g, 'Remote landing trestle'),
+    { x, y, z } = s.goal
+  const { box, cyl, bar } = k
+  for (const a of s.platform.parts)
+    box(p, a.colour, a.x, (a.h + a.bottom) * 0.5, a.z, a.w, a.h - a.bottom, a.d)
+  const { sill, rise, bays, braces } = s.platform
+  for (const stay of braces) bar(p, stay.colour, stay.a, stay.b, stay.width)
+  for (const f of s.platform.feet) {
+    const u = x + f.x,
+      v = z + f.z
+    box(p, steel, u, f.y + 0.38, v, 0.39, 0.06, 0.39)
+    for (const dx of sides)
+      for (const dz of sides) cyl(p, chrome, u + 0.145 * dx, f.y + 0.42, v + 0.145 * dz, 0.026, 0.065)
+    for (let i = 0; i < bays; i++) {
+      const lo = sill + i * rise
+      box(p, ink, u, lo, v, 0.217, 0.18, 0.217)
+      cyl(p, chrome, u, lo, v, 0.041, 0.24, 'z')
+    }
+    box(p, chrome, u, y - 0.414, v, 0.356, 0.044, 0.318)
+    for (const d of [-1, 0, 1]) cyl(p, light, u + d * 0.092, y - 0.283, v, 0.026, 0.146, 'z')
+  }
+  const half = 1.155 + s.radius
+  for (const i of sides) {
+    const v = z + 0.682 * i
+    box(p, ink, x, y + 0.001, v, half * 2 - 0.06, 0.005, 0.026)
+    for (const dir of sides) {
+      for (let j = 0; j < 4; j++)
+        box(
+          p,
+          black,
+          x + dir * (half - 0.069 - j * 0.119),
+          y - 0.082,
+          v,
+          0.062,
+          0.161,
+          s.radius * 1.61,
+          0,
+          0,
+          -0.32,
+        )
+      box(p, light, x + dir * 1.135, y + 0.001, v, 0.036, 0.006, s.radius * 1.46)
+      box(p, 0xff4428, x + dir * half, y - 0.08, v, 0.019, 0.114, s.radius * 1.18)
+    }
+    box(p, light, x, y + 0.003, v, 0.042, 0.008, s.radius * 1.47)
+    const v2 = z + i * 0.797
+    box(p, ink, x, y - 0.627, v2, 1.48, 0.39, 0.044)
+    label(
+      p,
+      'B   /   RIDGE  ' + String(s.job.task.index + 1).padStart(2, '0'),
+      '#ffcc50',
+      x,
+      y - 0.627,
+      v2 + i * 0.025,
+      1.31,
+      0.246,
+      i > 0 ? 0 : PI,
+    )
+  }
+}
 export function alpine(g, k, s) {
+  if (s.platform) trestle(g, k, s)
   const rand = seedRandom(8261),
     { box, cyl, bar } = k
   mountainRange(g)
-  forest(g, rand)
+  forest(g, rand, s)
   apron(g, k, rand)
   // Corrugated barrel-vault shelter on the west apron.
   const shed = group(g, 'Mountain operations hangar', -34, 0, -22)

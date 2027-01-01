@@ -357,6 +357,9 @@ export function liftingContact(s, previous, base) {
         ]
       : s.solids
   for (const o of obstacles) {
+    if (p.y - floor > (o.h ?? 9) || (o.bottom != null && p.y + 0.18 < o.bottom)) continue
+    // Top contact is already resolved per runner and crossmember.
+    if (s.platform && o.tag === 'Landing rail' && loaded && previous.y >= o.h + floor - 0.191) continue
     const h = sat(
       p,
       loaded ? (s.m.rig === 'tandem' ? 1.14 : 2.34) : 0.44,
@@ -364,7 +367,7 @@ export function liftingContact(s, previous, base) {
       o,
       s.m.rig === 'tandem' ? 0 : s.cargoYaw,
     )
-    if (!h || p.y - floor > (o.h ?? 9) || (o.bottom != null && p.y + 0.18 < o.bottom)) continue
+    if (!h) continue
     const roof = (o.h ?? 9) + floor
     if (o.bottom != null && previous.y + 0.18 <= o.bottom + 0.002 && p.y > previous.y) {
       recordHit(s, max(0, s.vy), loaded ? s.mass : 128, 'Overhead contact')

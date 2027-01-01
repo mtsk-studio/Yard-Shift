@@ -445,8 +445,8 @@ export function hud(view, now, force = false) {
         ? s.target.y + 0.21
         : s.m.pivot
           ? s.loaded
-            ? 0.28 + s.deck
-            : 2.22
+            ? 0.28 + (s.platform ? s.goal.y : s.deck)
+            : 2.22 + (s.platform ? s.source.y : 0)
           : s.m.heel
             ? s.loaded
               ? s.goal.y + 0.19
@@ -470,7 +470,7 @@ export function hud(view, now, force = false) {
     el.style.transform = `translate(${Math.round(x)}px,${Math.round(Math.max(innerHeight < 540 ? 93 : 119, y))}px) translate(-50%,-100%)`
     el.querySelector('span').textContent =
       s.m.pivot && s.phase === 0
-        ? Math.max(0, s.hook.y - craneHeight).toFixed(1) + ' m ↓'
+        ? Math.max(0, s.hook.y - craneHeight - s.source.y).toFixed(1) + ' m ↓'
         : (gate ? gateDistance(s, gate) : s.distance).toFixed(1) + ' m'
   }
 }

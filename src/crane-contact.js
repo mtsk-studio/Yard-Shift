@@ -1,84 +1,15 @@
 // Simplified rigid footprints and incident dynamics, in metres and seconds.
 // Energy is a feedback metric, never a structural damage limit.
-import { rigAngle } from './blade-grip.js'
+import { rigAngle, bladeFloor } from './blade-grip.js'
+import { steelHit, bladeContact } from './project-clearance.js'
 import { impact } from './impacts.js'
 const { abs, min, max, sin, cos, hypot, sqrt, PI } = Math
 const clamp = (n, a, b) => min(b, max(a, n))
-// Separating axes for a beam at any yaw against the plan of a fixed bay.
-function span(x, z, c, t, h, r, cx, cz, w, d) {
-  const dx = x - cx,
-    dz = z - cz
-  return (
-    abs(dx) < w + h * abs(c) + r * abs(t) &&
-    abs(dz) < d + h * abs(t) + r * abs(c) &&
-    abs(dx * c - dz * t) < h + abs(c) * w + abs(t) * d &&
-    abs(dx * t + dz * c) < r + abs(t) * w + abs(c) * d
-  )
-}
 export function roofContact(s, q) {
-  const p = s.project,
-    c = cos(p.yaw),
-    t = sin(p.yaw),
-    x = q.x,
-    z = q.z,
-    y = q.y
-  if (y > 74) return ''
-  const hit = (u, v, w, d) => span(x, z, c, t, 3.86, 0.312, u, v, w, d)
-  if (hit(0, 0, 1.78, 1.78)) return 'Mast strike'
-  if (y < 0.448) return 'Girder ground contact'
-  if (y < 69.01 && hit(19, -12, 12.46, 12.46)) return 'Frame strike'
-  // Slab edges, intermediate catch decks and the roof guardrail occupy
-  // different elevations. Keep their contact heights distinct.
-  if ((abs(y - 53.63) < 0.54 || abs(y - 64.43) < 0.54) && hit(19, -12, 13.64, 13.64))
-    return 'Catch deck strike'
-  if (y >= 68 && y < 70 && hit(19, -12, 12.35, 12.35)) return 'Guardrail strike'
-  if (y < 71.58)
-    for (const u of [7, 15, 23, 31])
-      for (const v of [-23.6, -0.5]) if (hit(u, v, 0.31, 0.32)) return 'Rebar strike'
-  if (y < 72.439) {
-    for (let i = 0; i < 4; i++) {
-      const u = 7 + 8 * i
-      for (const v of [-20, -14, -8]) if (hit(u, v, 0.45, 0.48)) return 'Bearing strike'
-      if (y < 72.27 && hit(u, -14, 0.23, 6)) return 'Crossbeam strike'
-    }
-  }
-  if (y < 73.5) {
-    for (let i = 0; i < 9; i++) {
-      const k = p.bays.indexOf(i)
-      if (k >= p.index) continue
-      if (k < 0 && y > 72.995) continue
-      if (hit(11 + 8 * (i % 3), -20 + 6 * Math.floor(i / 3), 3.86, 0.321)) return 'Adjacent girder strike'
-    }
-  }
-  for (const height of [18, 39.6, 61.2])
-    if (abs(y - height) < 0.73 && hit(4.28, -3, 2.79, 3.98)) return 'Wall tie strike'
-  if (y < 3.64 && hit(-38.37, -8, 4.31, 7.53)) return 'Steel stack strike'
-  if (y < 3.44 && hit(-21, 23, 18.42, 1.69)) return 'Site cabin strike'
-  if (y < 3.89 && (hit(-29, 7, 1.38, 4.41) || hit(24, 16, 1.38, 4.41))) return 'Vehicle strike'
-  if (y < 1.67) {
-    for (let i = p.index + 1; i < p.bays.length; i++) {
-      const dx = x - (-15 - i * 6),
-        dz = z - (-25 + (s.level % 3) * 2.5 + i * 5.3)
-      const a = cos(p.startYaw),
-        b = sin(p.startYaw)
-      if (
-        span(
-          dx * a - dz * b,
-          dz * a + dx * b,
-          cos(p.yaw - p.startYaw),
-          sin(p.yaw - p.startYaw),
-          3.86,
-          0.31,
-          0,
-          0,
-          3.86,
-          0.31,
-        )
-      )
-        return 'Stacked girder strike'
-    }
-  }
-  return ''
+  if (q.y > 82.45) return ''
+  if (q.y < 0.4499) return 'Girder ground contact'
+  const hit = steelHit(s, q)
+  return hit ? hit[6] + ' strike' : ''
 }
 export function startDamage(s, title, drop) {
   const p = s.project
@@ -127,7 +58,12 @@ export function startDamage(s, title, drop) {
           ? 'The lattice contacted the rotor envelope.'
           : 'Contact stopped the lift. Inspect the connection before restarting.',
   })
-  if (blade || arm || title === 'Rope strike' || title === 'Yoke strike') {
+  if (
+    p.wind &&
+    (blade ||
+      arm ||
+      (/strike/.test(title) && ['Hub', 'Rotor', 'Nacelle', 'Tower', 'Beacon'].includes(p.struck)))
+  ) {
     d.rotor = Math.sign(p.load.y - p.hub) || 1
     d.dent = clamp(sqrt(energy / 390000), 0.04, 1)
     d.effect =
@@ -235,17 +171,52 @@ export function damageStep(s, dt) {
   if (d.drop) {
     if (p.list) p.list *= Math.exp(-dt * 4)
     d.vy -= 9.81 * dt
+    const last = { ...q },
+      yaw = p.yaw
     q.x += d.vx * dt
     q.z += d.vz * dt
     q.y += d.vy * dt
     p.yaw += d.twist * dt
-    const deck = !p.wind && q.y - d.vy * dt >= 72.4 && q.x > 6.65 && q.x < 31.4 && q.z < 0.35 && q.z > -24.4
+    let surface = !p.wind && steelHit(s, q)
+    const against = p.wind && bladeContact(s, q)
+    if ((surface && last.y < surface[4] + 0.449) || (against && against !== 'Blade ground contact')) {
+      q.x = last.x
+      q.z = last.z
+      p.yaw = yaw
+      d.vx = d.vz = d.twist = 0
+      surface = !p.wind && steelHit(s, q)
+    }
+    // Sliding into a side wall must not arrest the fall. If a vertical
+    // step still intersects the structure, locate first contact along Y.
+    const support = against && against !== 'Blade ground contact' && bladeContact(s, q)
+    if (support && d.vy < 0) {
+      let low = q.y,
+        high = last.y
+      for (let i = 0; i < 9; i++) {
+        q.y = (low + high) / 2
+        if (bladeContact(s, q)) low = q.y
+        else high = q.y
+      }
+      q.y = high
+    }
+    const deck = surface && surface[4] > 68
     const saddles =
       p.wind && hypot(q.x - s.source.x, q.z - s.source.z) < 0.5 && abs(p.yaw - p.startYaw) < 0.022
-    const ground = saddles ? s.source.y : p.wind ? max(1.62, 2.5 * abs(cos(p.roll))) : deck ? 72.45 : 0.45
+    const ground =
+      support && d.vy < 0
+        ? q.y
+        : saddles
+          ? s.source.y
+          : p.wind
+            ? q.y < 5
+              ? bladeFloor(p)
+              : 0
+            : surface
+              ? max(0.45, surface[4] + 0.45)
+              : 0.45
     if (q.y <= ground) {
       q.y = ground
-      p.list = 0
+      if (!p.wind || saddles) p.list = 0
       const speed = abs(d.vy)
       const energy = 0.5 * (s.mass - p.rigMass) * speed ** 2
       if (energy > d.energy) d.energy = energy
@@ -254,7 +225,9 @@ export function damageStep(s, dt) {
         d.frame = deck
         if (!d.towerHit)
           d.effect = p.wind
-            ? 'The blade struck the ground and buckled.'
+            ? support
+              ? 'The falling blade struck the structure and buckled.'
+              : 'The blade struck the ground and buckled.'
             : deck
               ? 'The girder deformed the receiving steel.'
               : 'Impact bent the girder.'

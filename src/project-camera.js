@@ -105,7 +105,8 @@ export function projectCamera(v) {
     d = (w ? 146 : 107) * scale
   } else if (mode === 3) {
     look.set(b.x, b.y - p.rigHeight * 0.55, b.z)
-    angle += w ? 0.35 : -0.68
+    // Watch from the outboard side so the lattice and mast stay behind the rig.
+    angle += w ? Math.PI - 0.37 : 0.46
     pitch += 0.31
     d = (w ? 26 : 18) * scale
   } else if (mode === 4) {

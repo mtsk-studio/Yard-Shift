@@ -5,6 +5,41 @@ import { impact } from './impacts.js'
 const { cos, sin, abs, min, max, hypot } = Math
 export const padStation = 5.95
 const unit = (x) => max(0, min(1, x))
+// The visual mesh and the ground contact calculation use identical
+// section coordinates, including pre-bend, camber and built-in twist.
+export function bladeSection(t, u, v) {
+  const round = unit((t - 0.038) * 6.8)
+  const half = 1.59 * (1 - round) + round * (0.06 + 2.22 * (1 - t) ** 0.62)
+  const twist = 0.25 * (1 - t) - 0.074
+  const chord = half * (u - 0.27 * round)
+  const thick = 1.59 * v * (1 - round) + round * half * (0.18 * (1 - 0.46 * u) * v + 0.071 * (1 - u * u))
+  return [
+    chord * cos(twist) - thick * sin(twist) + 0.74 * t * t,
+    thick * cos(twist) + chord * sin(twist) + 1.52 * t ** 3,
+  ]
+}
+let skin
+export function bladeFloor(p) {
+  if (!skin) {
+    skin = []
+    for (let i = 0; i <= 84; i++)
+      for (let j = 0; j < 28; j++) {
+        const angle = (Math.PI * j) / 14,
+          t = i / 84
+        skin.push(t, ...bladeSection(t, cos(angle), sin(angle)))
+      }
+  }
+  const c = cos(p.roll),
+    s = sin(p.roll),
+    a = cos(p.list || 0),
+    t = sin(p.list || 0)
+  let floor = 1.712 * a + p.offset * t
+  for (let i = 0; i < skin.length; i += 3) {
+    const x = skin[i] * p.length - p.offset
+    floor = max(floor, -x * t - a * (skin[i + 1] * c - skin[i + 2] * s))
+  }
+  return floor
+}
 export function rigAngle(s) {
   const p = s.project
   if (!p.wind) return p.yaw

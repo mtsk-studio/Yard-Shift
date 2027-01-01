@@ -8,11 +8,32 @@
 
 **50 machines · 1,120 exercises** · Keyboard, touchscreen and gamepad
 
-Choose a machine with **M** or tap its name. Select a preview to open the corresponding exercise.
+Choose a machine with **M** or tap its name. Select a preview to open that exercise.
 
 ## Ultra previews
 
-Select **Settings → Graphics → Ultra** for the finest edges and shadows. **High** also smooths fine detail. **Auto** adjusts resolution as you play.
+Captured in **Settings → Graphics → Ultra**. Choose **Auto** to let the simulator adjust resolution as you play.
+
+| [Kite H9 · Mountain relay](https://mtsk-studio.github.io/Yard-Shift/#skyhook/21) | [Kite H9 · Rail landing](https://mtsk-studio.github.io/Yard-Shift/#skyhook/21) |
+|:---:|:---:|
+| [![Kite H9 carrying a compressor over a snowy ridge toward a steel trestle](docs/previews/ultra-ridge-flight.webp)](https://mtsk-studio.github.io/Yard-Shift/#skyhook/21) | [![Suspended compressor lined up over two narrow yellow landing rails](docs/previews/ultra-ridge-landing.webp)](https://mtsk-studio.github.io/Yard-Shift/#skyhook/21) |
+| Fly 470 m through eight gates. Each gate marks the minimum height for the hook. | Press **3** for the sling camera. Set both runners on the rails before releasing with **G**. |
+| **[Kite H9 · Flight deck](https://mtsk-studio.github.io/Yard-Shift/#skyhook/21)** | **[Kite H9 · Pilot view](https://mtsk-studio.github.io/Yard-Shift/#skyhook/21)** |
+| [![Front of the orange Kite H9 with curved windscreens, seals and twin wipers](docs/previews/ultra-kite.webp)](https://mtsk-studio.github.io/Yard-Shift/#skyhook/21) | [![Pilot displays showing rotor speed, power, height and pickup alignment](docs/previews/ultra-kite-cockpit.webp)](https://mtsk-studio.github.io/Yard-Shift/#skyhook/21) |
+| Curved windscreens and working wipers give the pilot a clearer view in rain. | Track the next gate, watch the load swing and use **Shift** for fine adjustments. |
+| **[Apex LC 700 · Crosswind approach](https://mtsk-studio.github.io/Yard-Shift/#summit700/9)** | **[Highline TC 550 · Closing span](https://mtsk-studio.github.io/Yard-Shift/#highline/9)** |
+| [![Apex lifting yoke holding a wind turbine blade at the hub](docs/previews/ultra-apex-hub.webp)](https://mtsk-studio.github.io/Yard-Shift/#summit700/9) | [![Highline spreader and slings lowering an orange girder between rooftop columns](docs/previews/ultra-highline-span.webp)](https://mtsk-studio.github.io/Yard-Shift/#highline/9) |
+| Match the pitch marks with **R / F**. Watch the blade tip as the root approaches the hub. | Clear the steelwork with both ends of the girder, then lower it onto the bearings. |
+
+## What changed
+
+- **Kite H9** — Ten redesigned mountain routes run from [Ridge approach](https://mtsk-studio.github.io/Yard-Shift/#skyhook/12) to [Mountain relay](https://mtsk-studio.github.io/Yard-Shift/#skyhook/21). The landing tolerance narrows from 32 cm to 14 cm. With **Helper off**, an unsupported skid can catch a rail, tip or fall down the slope.
+- **Apex LC 700** — Clearance checks follow the hoist line, bridle, moving jaws and pads. Blade pitch and bend affect clearance around the turbine and boom.
+- **Highline TC 550** — The hook, slings, spreader and both girder ends can strike the frame. If the load catches a transport stop, hoist clear before slewing.
+- **Cameras** — Both crane views keep the rigging in sight during placement. The Kite route map fits the full flight path.
+
+<details>
+<summary>More Ultra previews · Blade pickup and forklift impacts</summary>
 
 | [Apex LC 700 · Approach](https://mtsk-studio.github.io/Yard-Shift/#summit700/9) | [Apex LC 700 · Lift](https://mtsk-studio.github.io/Yard-Shift/#summit700/9) |
 |:---:|:---:|
@@ -22,13 +43,9 @@ Select **Settings → Graphics → Ultra** for the finest edges and shadows. **H
 | [![Crossing forklift on its side after an off-centre collision with the TITAN](docs/previews/ultra-crossing.webp)](https://mtsk-studio.github.io/Yard-Shift/#titan/5) | [![Loose cartons on the warehouse floor after a fork strike broke the restraints](docs/previews/ultra-pallet.webp)](https://mtsk-studio.github.io/Yard-Shift/#titan/1) |
 | Impact speed, height and angle affect whether the crossing truck slides, rocks or rolls. | A hard strike above the skid can break the restraints. Use **Review motion** to replay the spill. |
 
-## What changed
+With **Helper off**, the Apex jaws can close empty. Tap **G** again to reopen them. An uneven grip can slip under load. Forklift impacts use [cannon-es](https://github.com/pmndrs/cannon-es) to simulate the vehicles, skid and loose cartons.
 
-- **Graphics** — High and Ultra combine supersampling with hardware anti-aliasing where available. Cab displays and rear mirrors are clearer.
-- **Blade handling** — With **Helper off**, the jaws can close empty. Tap **G** again to reopen. An uneven grip can slip as the blade leaves its supports.
-- **Hoist lines** — Slack lines bow. Moving a lowered yoke across the blade no longer makes the winch snap the hook upward.
-- **Collisions** — [Cannon-es](https://github.com/pmndrs/cannon-es) simulates the trucks, skid and individual cartons after a serious impact. The report waits for motion to settle.
-- **Sound and replay** — Chassis and pallet impacts have separate sounds. Scrub through the incident to see where the trucks and cartons landed.
+</details>
 
 ## Heavy lift projects
 

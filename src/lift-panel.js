@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { ink, black, chrome, sides } from './kit.js'
 // Instrument faces are rendered in the actual cab, separate from HUD readouts.
-export function instruments(p, k, air) {
+export function instruments(p, k, air, navigation = false) {
   if (typeof document === 'undefined') return () => {}
-  const x = air ? -0.646 : 1.961,
+  const copilot = air && !navigation ? instruments(p, k, true, true) : null
+  const x = navigation ? 0.646 : air ? -0.646 : 1.961,
     y = air ? 0.821 : 4.794,
     z = air ? -5.261 : -1.321
   const w = air ? 0.834 : 0.812,
@@ -16,7 +17,7 @@ export function instruments(p, k, air) {
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
   const panel = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, toneMapped: false }))
-  panel.name = 'Live lift instruments'
+  panel.name = navigation ? 'Sling navigation' : 'Live lift instruments'
   p.add(panel)
   panel.position.set(x, y, z)
   panel.rotation.x = -0.245
@@ -26,9 +27,9 @@ export function instruments(p, k, air) {
       k.cyl(
         p,
         j === 5 ? 0xe68a23 : chrome,
-        x + side * w * 0.455,
+        x + side * w * (air ? 0.528 : 0.455),
         y - 0.114 + j * 0.032,
-        z + 0.006,
+        z + 0.006 - (air ? (j - 3.5) * 0.008 : 0),
         0.011,
         0.063,
         'z',
@@ -60,10 +61,49 @@ export function instruments(p, k, air) {
       ctx.font = '24px Arial'
       ctx.fillText(unit, u, 202)
     }
-    if (air) {
+    if (navigation) {
+      const goal = s.loaded ? s.job?.gates[s.job.next] || s.goal : s.source
+      const x = goal.x - s.hook.x,
+        z = goal.z - s.hook.z
+      const distance = Math.hypot(x, z)
+      const c = Math.cos(s.heading),
+        t = Math.sin(s.heading)
+      const dx = x * c - z * t,
+        dz = x * t + z * c
+      const r = Math.max(0.45, distance * 1.17)
+      ctx.lineWidth = 3
+      ctx.strokeStyle = '#427283'
+      for (const radius of [42, 92]) {
+        ctx.beginPath()
+        ctx.arc(153, 120, radius, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      ctx.fillStyle = '#427283'
+      ctx.fillRect(36, 118, 234, 3)
+      ctx.fillRect(152, 11, 3, 218)
+      ctx.fillStyle = '#ffbc35'
+      ctx.beginPath()
+      ctx.arc(153 + (dx * 100) / r, 120 + (dz * 100) / r, 12, 0, 2 * Math.PI)
+      ctx.fill()
+      ctx.textAlign = 'left'
+      ctx.font = 'bold 34px Consolas'
+      ctx.fillStyle = '#50dfc9'
+      ctx.fillText(
+        goal === s.source ? 'PICKUP' : goal === s.goal ? 'LANDING B' : 'GATE ' + (s.job.next + 1),
+        315,
+        52,
+      )
+      ctx.fillStyle = '#fffbf1'
+      ctx.font = 'bold 47px Consolas'
+      ctx.fillText(distance.toFixed(2) + ' m', 315, 122)
+      ctx.font = 'bold 30px Consolas'
+      ctx.fillStyle = '#b7cdd4'
+      ctx.fillText('SWAY ' + s.swing.toFixed(1) + '°  ' + s.tension.toFixed(1) + ' kN', 315, 191)
+    } else if (air) {
+      copilot(s)
       panel(0, 'ROTOR', Math.round(181 * s.rotorSpeed), 'rpm', s.rotorSpeed * 0.835)
       panel(1, 'POWER', Math.round(100 * s.airPower), '%', s.airPower)
-      panel(2, 'HEIGHT', s.head.y.toFixed(1), 'm', s.head.y / 40)
+      panel(2, 'HEIGHT', s.head.y.toFixed(1), 'm', s.head.y / (s.platform ? 94 : 40))
     } else {
       panel(0, 'RADIUS', Math.hypot(s.head.x, s.head.z).toFixed(1), 'm', Math.hypot(s.head.x, s.head.z) / 24)
       panel(1, 'LOAD', Math.round(s.usage * 100), '%', s.usage)

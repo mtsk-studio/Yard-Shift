@@ -1,4 +1,5 @@
 // Extended shifts append to the original numbered exercises. Existing records keep their keys.
+import { ridgePad } from './ridge-pad.js'
 import { challenge, challengeStart } from './challenges.js'
 import { accessPose, articulated } from './access.js'
 import { attachment } from './heavy-kinematics.js'
@@ -742,6 +743,7 @@ export function initJob(s, i) {
     s.radius = air || sea ? 1.36 : i > 4 ? 0.88 : 1.08
     if (m.rig === 'tandem' && i > 2) s.trim = (i % 2 ? 1 : -1) * 0.32
     if (air) s.steps[2] = 'Fly to the landing pad'
+    if (air && task) ridgePad(s)
     if (sea) s.steps[2] = 'Move to the receiving berth'
   }
 }
@@ -872,6 +874,14 @@ export function gateLabel(s, g) {
     (s.m.pivot ? ' · ≥' + (Math.ceil(10 * g.y) / 10).toFixed(1) + ' m' : '')
   )
 }
+export function airVector(s, g) {
+  const x = g.x - s.hook.x,
+    z = g.z - s.hook.z
+  const right = x * cos(s.heading) - z * sin(s.heading),
+    ahead = -z * cos(s.heading) - x * sin(s.heading)
+  const fmt = (d) => (abs(d) < 2 ? Math.round(abs(d) * 100) + ' cm' : abs(d).toFixed(1) + ' m')
+  return (right > 0 ? 'Right ' : 'Left ') + fmt(right) + ' · ' + (ahead > 0 ? 'Fwd ' : 'Back ') + fmt(ahead)
+}
 export function gateHint(s, g, touch) {
   const d = gateDistance(s, g)
   const left = d.toFixed(1) + ' m · '
@@ -895,6 +905,7 @@ export function gateHint(s, g, touch) {
       return s.job.hold > 0
         ? 'Hold · ' + max(0, (s.job.task?.dwell ?? 0.72) - s.job.hold).toFixed(1) + ' s'
         : 'Hold still until sway settles.'
+    if (s.platform) return airVector(s, g) + ' · Hook ≥ ' + g.y + ' m'
     if (s.m.kind !== 'gantry') {
       const delta = Math.atan2(-g.x, -g.z) - Math.atan2(-s.head.x, -s.head.z)
       const a = Math.atan2(sin(delta), cos(delta)) / rad

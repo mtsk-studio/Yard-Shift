@@ -7,7 +7,64 @@ const orange = 0xfb5719,
   vermilion = 0xc7350e,
   white = 0xfff8e3,
   alloy = 0xa5b1b3
+// Curved glazing with a sealed brow. Use the same surface for the wiper
+// linkage so the arms sweep the windscreen at the correct rake.
+function windscreen(p, k, i, a, wind, top, b) {
+  const glass = glazing()
+  glass.opacity = 0.39
+  glass.color.setHex(0x447691)
+  function pt(u, v, offset = 0) {
+    const out = a.map((x, j) => (x + (wind[j] - x) * u) * (1 - v) + (b[j] + (top[j] - b[j]) * u) * v)
+    out[2] -= 0.082 * sin(PI * u) * sin(PI * v) + offset
+    return out
+  }
+  const surface = (v0, v1, d) =>
+    Array.from({ length: 11 }, (_, row) =>
+      Array.from({ length: 13 }, (_, col) => pt(col / 12, v0 + ((v1 - v0) * row) / 10, d)),
+    )
+  formed(p, 'Laminated windscreen', glass, surface(0, 0.889, 0), { open: true, smooth: true })
+  const tint = glass.clone()
+  tint.color.setHex(0x0f4354)
+  tint.opacity = 0.78
+  formed(p, 'Sun filter', tint, surface(0.889, 1, 0), { open: true, smooth: true })
+  for (const [u, v, w, h] of [
+    [0, 0, 1, 0],
+    [1, 0, 1, 1],
+    [0, 1, 1, 1],
+    [0, 0, 0, 1],
+  ]) {
+    beam(k, p, ink, pt(u, v, 0.032), pt(w, h, 0.032), 0.071)
+    beam(k, p, orange, pt(u, v, 0.056), pt(w, h, 0.056), 0.046)
+    for (let j = 1; j < 9; j++) {
+      const t = j / 9
+      k.egg(p, alloy, ...pt(u + (w - u) * t, v + (h - v) * t, 0.079), 0.016, 0.016, 0.013)
+    }
+  }
+  const pivot = pt(0.2, 0.038, 0.068)
+  k.cyl(p, steel, ...pivot, 0.058, 0.089, 'z')
+  k.cyl(p, chrome, ...pt(0.2, 0.038, 0.116), 0.029, 0.022, 'z')
+  const links = [
+    k.link(p, ink, 0.026),
+    k.link(p, black, 0.025),
+    k.link(p, black, 0.023),
+    k.link(p, steel, 0.014),
+  ]
+  let last = -1
+  return (s) => {
+    const w = s.wetness > 0 ? 0.5 - 0.5 * cos(s.time * 4.8) : 0
+    if (w === last) return
+    last = w
+    const t = 1.16 - w * 1.04
+    const point = (d, off) => pt(0.2 + d * sin(t), 0.038 + 0.675 * d * cos(t), off)
+    const middle = point(0.51, 0.05)
+    links[0](pivot, middle)
+    links[1](point(0.24, 0.028), middle)
+    links[2](middle, point(0.785, 0.028))
+    links[3](pt(0.26, 0.023, 0.088), point(0.456, 0.061))
+  }
+}
 function cabin(p, k) {
+  const wipers = []
   const { box, cyl, bar, egg } = k
   const glass = glazing()
   // Forward flight deck, lower sight panels and aft-facing load observer's bay.
@@ -43,7 +100,7 @@ function cabin(p, k) {
       edge = [i * 1.364, 1.696, -5.04]
     const sill = [i * 1.4, 0.32, -3.46],
       aft = [i * 1.357, 1.65, -3.46]
-    panel(p, 'Pilots / glass', glass, a, wind, top, b)
+    wipers.push(windscreen(p, k, i, a, wind, top, b))
     panel(p, 'Corner / glass', glass, wind, flank, edge, top)
     panel(p, 'Door / glass', glass, flank, sill, aft, edge)
     const low = [i * 0.96, -0.35, -5.81],
@@ -53,8 +110,32 @@ function cabin(p, k) {
     post(wind, top, 0.095, ink)
     post(flank, edge, 0.102)
     tube(k, p, vermilion, 0.06, wind, low, rear, flank)
-    post([i * 0.16, 0.38, -6.406], [i * 0.64, 1.07, -5.92], 0.026, black)
-    post([i * 0.37, 0.72, -6.16], [i * 0.88, 1.35, -5.78], 0.025, black)
+    // Fairings join the cheek windows to the contoured keel.
+    const inner = [i * 0.32, 0.23, -6.41],
+      heel = [i * 0.71, -0.245, -5.937]
+    panel(p, 'Nose fairing', orange, inner, wind, low, heel)
+    panel(p, 'Landing light housing', vermilion, inner, heel, [0, -0.282, -6.204], [0, 0.269, -6.476])
+    tube(k, p, ink, 0.036, inner, wind, low, rear, flank)
+    tube(k, p, white, 0.035, low, [i * 1.41, -0.424, -5.08], [i * 1.431, -0.401, -3.59])
+    cyl(p, ink, i * 0.605, 0.103, -6.358, 0.104, 0.119, 'z')
+    cyl(p, chrome, i * 0.605, 0.103, -6.425, 0.084, 0.021, 'z')
+    cyl(p, 0xffedb4, i * 0.605, 0.103, -6.44, 0.061, 0.018, 'z')
+    post([i * 1.02, 0.24, -6.04], [i * 1.215, 0.2, -6.27], 0.039, steel)
+    post([i * 1.215, 0.2, -6.27], [i * 1.215, 0.22, -6.623], 0.022, alloy)
+    for (const j of [0, 1]) {
+      box(p, orange, i * 1.423, 0.11, -4.98 + 0.99 * j, 0.064, 0.166, 0.098)
+      cyl(p, steel, i * 1.451, 0.12, -4.98 + 0.99 * j, 0.024, 0.19)
+    }
+    tube(
+      k,
+      p,
+      steel,
+      0.036,
+      [i * 1.409, 0.23, -4.643],
+      [i * 1.503, 0.21, -4.63],
+      [i * 1.507, 0.2, -4.31],
+      [i * 1.409, 0.22, -4.308],
+    )
     const door = [i * 1.414, 0.34, -4.23]
     post(door, [i * 1.392, 1.68, -4.23], 0.046, ink)
     tube(k, p, ink, 0.03, [i * 1.41, 0.32, -5.085], [i * 1.414, -0.39, -5], [i * 1.417, -0.56, -3.55], sill)
@@ -66,11 +147,15 @@ function cabin(p, k) {
     post([i * 0.65, 0.24, -4.98], [i * 0.65, 0.79, -4.83], 0.04, steel)
     cyl(p, black, i * 0.65, 0.815, -4.84, 0.038, 0.25, 'x')
     box(p, steel, i * 0.6, 0.43, -5.47, 0.91, 0.41, 0.41, -0.19)
-    if (i > 0)
-      for (let j = 0; j < 3; j++) {
-        box(p, black, i * (0.34 + j * 0.26), 0.5, -5.23, 0.229, 0.171, 0.04)
-        box(p, j === 0 ? 0x428db2 : 0x53967c, i * (0.34 + j * 0.26), 0.5, -5.2, 0.202, 0.129, 0.023)
-      }
+    box(p, 0x343e45, i * 0.646, 0.76, -5.55, 0.908, 0.38, 0.305, -0.22)
+    for (let j = 0; j < 9; j++) box(p, ink, i * (0.363 + 0.07 * j), 0.8, -5.719, 0.034, 0.167, 0.039, -0.22)
+    box(p, ink, i * 0.646, 0.964, -5.4, 0.963, 0.064, 0.351, -0.09)
+    box(p, black, i * 0.646, 0.622, -5.307, 0.925, 0.106, 0.21, -0.19)
+    for (let j = 0; j < 9; j++) {
+      const x = i * (0.28 + j * 0.088)
+      cyl(p, j === 7 ? orange : steel, x, 0.618, -5.177, 0.03, 0.062, 'z')
+      box(p, j % 3 === 2 ? gold : light, x, 0.664, -5.196, 0.037, 0.009, 0.022)
+    }
     tube(
       k,
       p,
@@ -115,6 +200,16 @@ function cabin(p, k) {
   )
   cyl(p, ink, 0, -0.22, -6.06, 0.2, 0.37, 'z')
   cyl(p, white, 0, -0.22, -6.265, 0.175, 0.056, 'z')
+  box(p, ink, 0, 1.561, -4.952, 0.47, 0.102, 0.86, -0.13)
+  for (const i of sides)
+    for (let j = 0; j < 6; j++) {
+      const z = -5.24 + j * 0.113
+      cyl(p, j === 0 ? vermilion : chrome, i * 0.129, 1.491 + j * 0.014, z, 0.025, 0.081)
+      box(p, j < 2 ? gold : 0x75dba4, i * 0.061, 1.503 + j * 0.014, z, 0.028, 0.026, 0.061)
+    }
+  return (s) => {
+    for (const wipe of wipers) wipe(s)
+  }
 }
 function propulsion(p, k) {
   const { cyl, box, bar, egg } = k
@@ -260,7 +355,7 @@ export function airCrane(m) {
   const root = group(null, m.name),
     p = group(root, 'Flying crane · suspension trunnion'),
     k = kit()
-  cabin(p, k)
+  const wipe = cabin(p, k)
   gear(p, k)
   propulsion(p, k)
   fuselage(
@@ -358,6 +453,7 @@ export function airCrane(m) {
     root,
     update(s) {
       gauge(s)
+      wipe(s)
       p.position.set(s.head.x, s.head.y, s.head.z)
       p.rotation.set(s.airPitch || 0, s.heading || 0, s.bank || 0, 'YXZ')
       spin.rotation.y = s.rotorPhase ?? s.time * 18.2

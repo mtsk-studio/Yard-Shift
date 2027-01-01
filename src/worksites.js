@@ -128,9 +128,33 @@ export function prepareSite(s) {
 export function siteObstacles(s) {
   const add = (x, z, w, d, h, tag) => s.solids.push({ x, z, w, d, h, tag })
   if (s.place === 'airfield') {
-    add(-34, -22, 14.4, 19.3, 9.24, 'Hangar')
-    add(29.68, -16.9, 8.46, 11.25, 3.35, 'Fuel storage')
-    for (const x of [-25.88, 25.88]) add(x, -9.5, 0.18, 45.18, 0.944, 'Apron posts')
+    if (s.platform) s.solids.push(...s.platform.parts)
+    // Leave space inside the hangar door, between bollards and above
+    // the sloped shoulders of the roof.
+    for (let j = -9; j <= 9; j++) {
+      const top = 2.1 + 7.03 * Math.sqrt(1 - (j / 9.5) ** 2)
+      add(-41, -22 + j, 0.19, 1, top, 'Hangar rear wall')
+      s.solids.push({
+        x: -34,
+        z: -22 + j,
+        w: 14.15,
+        d: 1,
+        h: top + 0.14,
+        bottom: Math.max(0.01, top - 1.22),
+        tag: 'Arched roof',
+      })
+    }
+    for (const side of [-1, 1]) {
+      add(-34, -22 + side * 9.49, 14, 0.16, 2.15, 'Hangar wall')
+      add(-27, -22 + side * 7.54, 0.27, 3.81, 4.08, 'Hangar door')
+      for (let j = 0; j < 27; j++) add(side * 25.88, -32 + j * 1.73, 0.184, 0.184, 0.907, 'Apron post')
+    }
+    s.solids.push({ x: -27, z: -22, w: 0.26, d: 12, h: 8.05, bottom: 4, tag: 'Hangar lintel' })
+    for (let j = 0; j < 3; j++) {
+      const z = -21 + j * 4.11
+      add(29.3, z, 7.44, 2.81, 2.93, 'Fuel tank')
+      add(31.22, z, 4.31, 0.32, 3.15, 'Fuel line')
+    }
     add(-12.6, -14.3, 0.64, 0.64, 5.34, 'Windsock mast')
   }
   if (s.shelf && !s.flatbed) {

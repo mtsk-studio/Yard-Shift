@@ -4,6 +4,7 @@ import { climb, connection, projectWind } from './crane-stations.js'
 export { projectWind }
 import { startDamage, damageStep, roofContact } from './crane-contact.js'
 import { padFit, supportHeight, gripStep, carriedBlade } from './blade-grip.js'
+import { bladeContact, rigContact } from './project-clearance.js'
 import { impact } from './impacts.js'
 const { abs, cos, sin, hypot, min, max, PI, atan2, exp } = Math
 export const degree = PI / 180
@@ -110,6 +111,9 @@ export function initInstallation(s, settings) {
     done: [],
     startYaw: (wind ? yaw : skew) * degree,
     startRoll: wind ? roll * degree : 0,
+    // The highest roof indicator, girder underside and residual sway
+    // all need clearance before traversing to a bay.
+    travelHeight: wind ? 12 : 75.35,
     rigHeight: wind ? 7.8 : 4.65,
     rigMass: wind ? 10600 : 1050,
     climb: wind ? 1 : 0,
@@ -305,82 +309,6 @@ function failure(s, title, reason, drop = false) {
   startDamage(s, title, drop)
   s.slewV = s.boomV = s.extV = s.lineV = 0
 }
-// Named obstacles use the actual load span. The per-end tests keep a long blade
-// from passing through the tower when its centre is still well clear of it.
-function obstacle(s, q) {
-  const p = s.project
-  const co = cos(p.yaw),
-    si = sin(p.yaw)
-  if (p.wind) {
-    const along = limit((-10 - q.x) * co + (p.setback + 7 + q.z) * si, -p.offset, p.length - p.offset)
-    if (q.y < p.hub + 3 && hypot(q.x + co * along + 10, q.z - si * along + p.setback + 7) < 4.35)
-      return 'Tower strike'
-    const atHub = limit((-10 - q.x) * co + (p.setback + q.z) * si, -p.offset, p.length - p.offset)
-    if (abs(q.y - p.hub) < 3.35 && hypot(q.x + co * atHub + 10, q.z - si * atHub + p.setback) < 3.18)
-      return 'Hub strike'
-    const nearest = limit(-q.x * co + q.z * si, -p.offset, p.length - p.offset)
-    if (q.y < 10 && hypot(q.x + co * nearest, q.z - si * nearest) < 9) return 'Carrier strike'
-    // At each elevation the two installed blades project to the left of
-    // the hub. Test a capsule around the full span of the approaching blade.
-    const dy = abs(q.y - p.hub)
-    if (dy <= 0.866 * (p.length + 3) + 2) {
-      const rx = -10 - dy / Math.sqrt(3)
-      const line = limit((rx - q.x) * co + (q.z + p.setback) * si, -p.offset, p.length - p.offset)
-      if (hypot(q.x + co * line - rx, q.z - si * line + p.setback) < 3.15) return 'Rotor strike'
-    }
-    if (q.y < 2.24) return 'Blade ground contact'
-  } else {
-    return roofContact(s, q)
-  }
-  return ''
-}
-// In addition to the load, check the bare spreader, hoist line and boom.
-// The rotor is locked, so its two mounted arms intersect a horizontal plane
-// at a known X. Both the boom and its fall line are linear between pins.
-function rigContact(s) {
-  const p = s.project,
-    b = s.hook,
-    h = s.head
-  if (!p.wind) {
-    // Flexible tails can slack against the roof. Only the rigid spreader
-    // strikes it during withdrawal.
-    if (!s.loaded && b.y - 2.05 < 72.91 && b.x > 3.8 && b.x < 34.2 && b.z > -24.65 && b.z < 0.65)
-      return 'Spreader strike'
-    if (!s.loaded && abs(b.x) < 4.55 && abs(b.z) < 2.15) return 'Mast strike'
-    return ''
-  }
-  // The rope and boom cross the locked rotor plane at most once per member.
-  const plane = (x0, y0, z0, pad) => {
-    const dz = h.z - z0
-    const u = abs(dz) < 0.001 ? 1 : limit((-p.setback - z0) / dz, 0, 1)
-    const x = x0 + (h.x - x0) * u,
-      y = y0 + (h.y - y0) * u
-    if (abs(z0 + dz * u + p.setback) > pad + 1.15 || x > -7 + pad) return false
-    const dy = abs(y - p.hub)
-    return dy <= 0.866 * (p.length + 3) + pad && abs(x + 10 + dy / Math.sqrt(3)) < 2.4 + pad
-  }
-  if (plane(-2.5 * sin(s.slew), 5.5, -2.5 * cos(s.slew), 2.1)) return 'Boom strike'
-  if (plane(b.x, b.y, b.z, 0.28)) return 'Rope strike'
-  const r = range(h),
-    u = limit((10 * sin(s.slew) + (p.setback + 7) * cos(s.slew) - 2.5) / (r - 2.5), 0, 1)
-  const d = 2.5 + u * (r - 2.5)
-  if (
-    5.5 + (h.y - 5.5) * u < p.hub + 4 &&
-    hypot(10 - d * sin(s.slew), p.setback + 7 - d * cos(s.slew)) < 4.85
-  )
-    return 'Boom strike'
-  if (!s.loaded && b.y < p.hub + 9 && hypot(b.x + 10, b.z + p.setback + 7) < 6.4) return 'Yoke strike'
-  if (s.loaded && s.phase < 4 && p.load.y > 5.5) {
-    const distance = 2.5 + ((r - 2.5) * (b.y - p.rigHeight - 5.5)) / (h.y - 5.5)
-    const x = -distance * sin(s.slew) - b.x,
-      z = -distance * cos(s.slew) - b.z
-    const co = cos(p.yaw),
-      si = sin(p.yaw),
-      along = limit(x * co - z * si, -p.offset, p.length - p.offset)
-    if (hypot(x - along * co, z + along * si) < 2.62) return 'Blade against boom'
-  }
-  return ''
-}
 // Variable-length suspended pendulum. The rope constraint projects velocity
 // relative to the moving head. The aerodynamic load varies with blade attitude.
 function swing(s, dt, old, payout, bottom) {
@@ -462,7 +390,10 @@ function drive(s, k, dt, axis) {
   const bx = s.hook.x,
     by = s.hook.y,
     bz = s.hook.z,
-    previousSwing = s.swing
+    previousSwing = s.swing,
+    previousRig = p.rigYaw,
+    previousList = p.list,
+    previousSlack = p.ropeSlack
   const slow = k.ShiftLeft ? 0.13 : 1
   const atRisk = s.loaded && s.usage > 0.935
   s.precise = !!k.ShiftLeft
@@ -558,8 +489,10 @@ function drive(s, k, dt, axis) {
     }
     if (!p.wind && landing && lift < 0) lift = max(lift, -limit(((p.dy - 0.095) * 0.9) / slow, 0, 1))
     if (lift < 0 && p.yGap < 0.02) lift *= limit((-p.yGap * 0.85) / slow, 0, 1)
-    if (!p.wind && lift < 0 && !landing && p.load.y > 73.3)
-      lift *= limit(((p.load.y - 73.68) * 0.83) / slow, 0, 1)
+    if (!p.wind && lift < 0 && !landing && p.load.y > 73.3) {
+      const clearance = p.lateral > 3 ? p.travelHeight : 73.68
+      lift *= limit(((p.load.y - clearance) * 0.83) / slow, 0, 1)
+    }
     if (lift < 0 && overRoof) lift = max(lift, -limit(((s.hook.y - floor) * 0.9) / slow, 0, 1))
   }
   const v = p.wind ? 1.22 : 1.65
@@ -613,7 +546,8 @@ function drive(s, k, dt, axis) {
   }
   const startYaw = p.yaw,
     startRoll = p.roll
-  let strike = locked ? '' : rigContact(s)
+  let strike = ''
+  const beforeLoad = p.load
   if (!strike && s.loaded && s.phase < 4) {
     let yaw = axis('KeyX', 'KeyZ'),
       roll = axis('KeyR', 'KeyF')
@@ -641,31 +575,53 @@ function drive(s, k, dt, axis) {
       )
       return
     }
-    strike = obstacle(s, work)
+    strike = p.wind ? bladeContact(s, work) : roofContact(s, work)
+    // A flange can bear against a transport stop while the winch still
+    // lifts vertically. Cancel only the obstructed yaw, not the hoist.
+    if (strike === 'Saddle stop strike' && (s.helper || hypot(s.vx, s.vz) < 0.25)) {
+      const incoming = p.turn
+      p.yaw = startYaw
+      if (roofContact(s, work) && work.y >= beforeLoad.y) {
+        s.hook.x = work.x = bx
+        s.hook.z = work.z = bz
+        s.vx = s.vz = 0
+      }
+      if (!roofContact(s, work)) {
+        strike = ''
+        p.turn = 0
+        if (abs(incoming) > 0.02) impact(s, 'metal', abs(incoming) * 2.67, s.mass - p.rigMass)
+        if (s.helper) s.warn('Girder against stop · Hoist clear before turning')
+      }
+    }
     if (!strike) p.load = work
   }
+  if (!locked && !strike) strike = rigContact(s)
   if (strike) {
-    if (!s.helper) {
-      failure(
-        s,
-        strike,
-        'A crane component or suspended part contacted an obstacle. Check the whole span, line and approach height.',
-      )
-      return
-    }
-    s.warn('Clearance · Raise or move away', true)
+    // Both modes stop at the last clear pose. Preserve incoming velocity
+    // for the incident impulse before cancelling actuator motion.
+    p.load = beforeLoad
+    p.rigYaw = previousRig
+    p.list = previousList
+    p.ropeSlack = previousSlack
     p.yaw = startYaw
     p.roll = startRoll
-    p.turn = p.rollRate = 0
     s.slew = angle(h)
     if (p.wind) s.boom = Math.acos((range(h) - 2.5) / 132)
     else s.extension = range(h)
     s.head = h
     s.rope = old
-    s.hook.x = bx
-    s.hook.y = by
-    s.hook.z = bz
+    Object.assign(s.hook, { x: bx, y: by, z: bz })
     s.swing = previousSwing
+    if (!s.helper) {
+      failure(
+        s,
+        strike,
+        'The rig or suspended part made contact. Check clearances along the whole load and line.',
+      )
+      return
+    }
+    s.warn(strike.replace(' strike', '') + ' · Raise or move away', true)
+    p.turn = p.rollRate = 0
     s.vx = s.vz = s.vy = s.slewV = s.extV = s.boomV = s.lineV = p.instant = 0
   }
   s.pump = abs(lift) + abs(radial) + abs(slew) + abs(p.turn) * 6
@@ -743,7 +699,7 @@ export function tickInstallation(s, dt, k) {
       }
     }
   } else if (s.phase === 2 || s.phase === 3) {
-    if (s.phase === 2 && p.load.y >= (p.wind ? 12 : 74)) s.phase = 3
+    if (s.phase === 2 && p.load.y >= p.travelHeight) s.phase = 3
     if (!k.KeyG) p.releaseArmed = true
     if (
       G &&
